@@ -1,4 +1,4 @@
-FROM eclipse-temurin:25.0.1_8-jdk-noble AS build
+FROM eclipse-temurin:25.0.5_8-jdk-noble AS build
 WORKDIR /workspace
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
@@ -9,7 +9,7 @@ RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
     && mv target/*.jar target/app.jar \
     && java -Djarmode=tools -jar target/*.jar extract --layers --destination /workspace/extracted
 
-FROM eclipse-temurin:25.0.1_8-jre-noble
+FROM eclipse-temurin:25.0.5_8-jre-noble
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build --chown=app:app /workspace/extracted/dependencies/ ./
