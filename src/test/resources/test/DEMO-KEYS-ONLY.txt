@@ -1,0 +1,1 @@
+DEMO ONLY. Test keypair for signing tokens in automated tests. Public in the repository, never use elsewhere.

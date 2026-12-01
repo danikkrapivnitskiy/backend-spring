@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-tasks}
+      POSTGRES_USER: ${POSTGRES_USER:-tasks}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tasks}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Starts by default: `docker compose up -d --build`
+  app:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-tasks}
+      DB_USER: ${POSTGRES_USER:-tasks}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-tasks}
+      # Demo public key from the read-only mount below (dev/ is not part of the image)
+      APP_PUBLIC_KEY_LOCATION: file:/run/dev-keys/dev-public.pem
+    volumes:
+      # Only the public key; the private key in dev/ stays on the host
+      - ./dev/dev-public.pem:/run/dev-keys/dev-public.pem:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  pgdata:

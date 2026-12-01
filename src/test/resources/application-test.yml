@@ -1,0 +1,25 @@
+# Datasource comes from Testcontainers (@ServiceConnection), not from here
+app:
+  idempotency:
+    cleanup-enabled: false
+  security:
+    # Test key lives in src/test/resources
+    public-key-location: classpath:test/test-public.pem
+
+spring:
+  datasource:
+    hikari:
+      data-source-properties:
+        # pgjdbc default sslmode=prefer negotiates SSL against stock postgres; flaky, not needed
+        sslmode: disable
+  jpa:
+    properties:
+      # Lets integration tests count prepared statements; off in main config
+      hibernate.generate_statistics: true
+
+management:
+  prometheus:
+    metrics:
+      export:
+        # Boot tests disable metric exporters by default
+        enabled: true

@@ -1,0 +1,118 @@
+spring:
+  application:
+    name: task-service
+  jackson:
+    deserialization:
+      # categoryId:1.5 must be a 400, not silently 1
+      accept-float-as-int: false
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      jakarta.persistence.query.timeout: 5000
+      # Hibernate has no Boot binding for this key; the placeholder keeps app.observability.slow-sql-ms the only knob
+      hibernate.log_slow_query: ${app.observability.slow-sql-ms}
+  jdbc:
+    template:
+      # JdbcClient statements (idempotency claim waits on a concurrent request) are not covered by the JPA
+      # query timeout below; keep both at the same value
+      query-timeout: 5s
+  datasource:
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 3000
+      validation-timeout: 2000
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+
+server:
+  shutdown: graceful
+  tomcat:
+    connection-timeout: 5s
+
+management:
+  server:
+    # Separate loopback-only port: info and prometheus never appear on the public port
+    port: 8081
+    address: 127.0.0.1
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        # Also served on the main port (server:) at paths matching the public /actuator/health/** matcher,
+        # so container healthchecks work without the management port
+        liveness:
+          additional-path: "server:/actuator/health/liveness"
+        readiness:
+          include: readinessState,db
+          additional-path: "server:/actuator/health/readiness"
+
+# springdoc follows the single app.openapi.enabled switch
+springdoc:
+  api-docs:
+    enabled: ${app.openapi.enabled}
+  swagger-ui:
+    enabled: ${app.openapi.enabled}
+
+app:
+  pagination:
+    default-size: 20
+    max-size: 100
+  idempotency:
+    ttl: 24h
+    cleanup-enabled: true
+    cleanup-cron: "0 0 * * * *"
+  observability:
+    slow-sql-ms: 200
+    correlation-header: X-Correlation-Id
+  openapi:
+    enabled: false
+
+---
+spring:
+  config:
+    activate:
+      on-profile: dev
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/tasks}
+    username: ${DB_USER:tasks}
+    password: ${DB_PASSWORD:tasks}
+
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
+
+app:
+  openapi:
+    enabled: true
+  security:
+    # Same variable as prod; the default is relative to the working directory, so run from the repo root
+    public-key-location: ${APP_PUBLIC_KEY_LOCATION:file:./dev/dev-public.pem}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    # No defaults on purpose: a missing value must stop startup
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+# JSON (ECS) console logs; MDC keys such as correlationId are included as top-level fields
+logging:
+  structured:
+    format:
+      console: ecs
+
+app:
+  security:
+    public-key-location: ${APP_PUBLIC_KEY_LOCATION}
+    issuer: ${APP_ISSUER}

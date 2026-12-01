@@ -1,0 +1,4 @@
+DEMO ONLY. dev-private.pem is published in this repository and therefore worthless as a secret.
+The application never reads it: only scripts/mint-token.sh signs demo tokens with it. The "dev"
+profile trusts dev-public.pem (app.security.public-key-location). Never reuse these keys anywhere
+real; production gets its public key from APP_PUBLIC_KEY_LOCATION.
