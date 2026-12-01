@@ -4,6 +4,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 # Resolve dependencies in a separate layer so source edits do not re-download them
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q dependency:go-offline
+COPY config config
 COPY src src
 RUN --mount=type=cache,target=/root/.m2 ./mvnw -B -q -DskipTests package \
     && mv target/*.jar target/app.jar \
