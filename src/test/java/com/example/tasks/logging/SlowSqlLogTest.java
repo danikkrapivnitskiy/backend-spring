@@ -19,21 +19,23 @@ class SlowSqlLogTest extends AbstractIntegrationTest {
 
     private static final String SLOW_LOGGER = "org.hibernate.SQL_SLOW";
 
-    @PersistenceContext
-    EntityManager em;
+    @PersistenceContext EntityManager em;
 
-    @Autowired
-    JdbcClient jdbc;
+    @Autowired JdbcClient jdbc;
 
     @Test
     void hibernateLogsStatementsSlowerThanTheConfiguredThreshold() {
         try (LogCapture logs = LogCapture.of(SLOW_LOGGER)) {
             em.createNativeQuery("select pg_sleep(0.3)::text").getResultList();
 
-            assertThat(logs.events()).singleElement().satisfies(e -> {
-                assertThat(e.getFormattedMessage()).contains("Slow query took").contains("pg_sleep(0.3)");
-                assertThat(e.getLevel().toString()).isEqualTo("INFO");
-            });
+            assertThat(logs.events())
+                    .singleElement()
+                    .satisfies(event -> {
+                        assertThat(event.getFormattedMessage())
+                                .contains("Slow query took")
+                                .contains("pg_sleep(0.3)");
+                        assertThat(event.getLevel().toString()).isEqualTo("INFO");
+                    });
         }
     }
 

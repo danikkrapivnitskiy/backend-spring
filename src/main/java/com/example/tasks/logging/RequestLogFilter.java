@@ -23,10 +23,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * One INFO line per request: method, path (no query string), status, duration, {@code sub}; the
  * correlation id comes from the MDC.
  *
- * <p>Order: right after {@link CorrelationIdFilter} and before the security chain (order -100). Being
- * outside security means requests it rejects (401) are logged too; being inside the correlation filter
- * means the MDC id is still set when the line is written. A request is logged once: normally after the
- * first pass; if sendError was called, after the ERROR dispatch instead (that dispatch decides the final status).
+ * <p>Order: right after {@link CorrelationIdFilter} and before the security chain (order -100).
+ * Being outside security means requests it rejects (401) are logged too; being inside the
+ * correlation filter means the MDC id is still set when the line is written. A request is logged
+ * once: normally after the first pass; if sendError was called, after the ERROR dispatch instead
+ * (that dispatch decides the final status).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)
@@ -38,7 +39,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
 
     // Security clears the SecurityContextHolder before control returns here, but the bearer filter
     // also stores the context as a request attribute, which this repository reads
-    private final RequestAttributeSecurityContextRepository contexts = new RequestAttributeSecurityContextRepository();
+    private final RequestAttributeSecurityContextRepository contexts =
+            new RequestAttributeSecurityContextRepository();
 
     // Needed to see the final status of requests that end in sendError (see below)
     @Override
@@ -47,11 +49,13 @@ public class RequestLogFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         Long deferredStart = (Long) request.getAttribute(START_ATTRIBUTE);
         if (deferredStart != null) {
-            // ERROR dispatch of a request whose first pass called sendError: the final status is known only now
+            // ERROR dispatch of a request whose first pass called sendError: the final status is
+            // known only now
             try {
                 chain.doFilter(request, response);
             } finally {
@@ -61,14 +65,16 @@ public class RequestLogFilter extends OncePerRequestFilter {
         }
         long start = System.nanoTime();
         SendErrorTracker tracked = new SendErrorTracker(response);
-        // An exception escaping the chain becomes a 500 in the container; the response status is not set yet
+        // An exception escaping the chain becomes a 500 in the container; the response status is
+        // not set yet
         int status = 500;
         try {
             chain.doFilter(request, tracked);
             status = response.getStatus();
         } finally {
             if (tracked.sendErrorCalled) {
-                // The container re-dispatches to /error and security may change the status (e.g. 400 -> 401):
+                // The container re-dispatches to /error and security may change the status (e.g.
+                // 400 -> 401):
                 // log once, at the end of that dispatch
                 request.setAttribute(START_ATTRIBUTE, start);
             } else {
@@ -80,10 +86,16 @@ public class RequestLogFilter extends OncePerRequestFilter {
     private void log(HttpServletRequest request, int status, long startNanos) {
         long millis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
         // During the ERROR dispatch getRequestURI() is /error; the original path is in an attribute
-        String uri = request.getDispatcherType() == DispatcherType.ERROR
-                ? (String) request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI)
-                : request.getRequestURI();
-        LOG.info("{} {} -> {} in {} ms sub={}", request.getMethod(), sanitize(uri), status, millis,
+        String uri =
+                request.getDispatcherType() == DispatcherType.ERROR
+                        ? (String) request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI)
+                        : request.getRequestURI();
+        LOG.info(
+                "{} {} -> {} in {} ms sub={}",
+                request.getMethod(),
+                sanitize(uri),
+                status,
+                millis,
                 sanitize(subject(request)));
     }
 
@@ -111,7 +123,9 @@ public class RequestLogFilter extends OncePerRequestFilter {
     private String subject(HttpServletRequest request) {
         SecurityContext context = contexts.loadDeferredContext(request).get();
         Authentication authentication = context == null ? null : context.getAuthentication();
-        return authentication != null && authentication.isAuthenticated() ? authentication.getName() : "-";
+        return authentication != null && authentication.isAuthenticated()
+                ? authentication.getName()
+                : "-";
     }
 
     // Path and sub are client-influenced: no control characters may reach the log (log forging)
@@ -120,8 +134,8 @@ public class RequestLogFilter extends OncePerRequestFilter {
             return "-";
         }
         StringBuilder out = new StringBuilder(value.length());
-        for (int i = 0; i < value.length(); i++) {
-            char character = value.charAt(i);
+        for (int index = 0; index < value.length(); index++) {
+            char character = value.charAt(index);
             out.append(Character.isISOControl(character) ? '_' : character);
         }
         return out.toString();

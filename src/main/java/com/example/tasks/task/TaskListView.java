@@ -5,4 +5,9 @@ import java.util.UUID;
 
 /** Read model of one row in a task list. */
 public record TaskListView(
-        UUID id, String title, TaskStatus status, Instant dueDate, String categoryName, Instant createdAt) {}
+        UUID id,
+        String title,
+        TaskStatus status,
+        Instant dueDate,
+        String categoryName,
+        Instant createdAt) {}

@@ -32,8 +32,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * A "holder" transaction keeps a claimed key open while a second HTTP request arrives for the same key.
- * The short JDBC query timeout is set for this class only (own Spring context), so other classes are unaffected.
+ * A "holder" transaction keeps a claimed key open while a second HTTP request arrives for the same
+ * key. The short JDBC query timeout is set for this class only (own Spring context), so other
+ * classes are unaffected.
  */
 @Epic("Task service")
 @Feature("Idempotency")
@@ -43,19 +44,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     private static final String BODY = "{\"title\":\"held\"}";
-    private static final CreateTaskRequest REQUEST = new CreateTaskRequest("held", null, null, null);
+    private static final CreateTaskRequest REQUEST =
+            new CreateTaskRequest("held", null, null, null);
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
-    @Autowired
-    IdempotencyService service;
+    @Autowired IdempotencyService service;
 
-    @Autowired
-    PlatformTransactionManager txManager;
+    @Autowired PlatformTransactionManager txManager;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
     private final String sub = "user-" + UUID.randomUUID();
     private final UUID key = UUID.randomUUID();
@@ -68,6 +66,8 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static final class HolderRollback extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
         HolderRollback() {
             super("test rollback", null, false, false);
         }
@@ -81,16 +81,28 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
         private final CompletableFuture<Void> done;
 
         Holder(Object request) {
-            done = CompletableFuture.runAsync(() -> new TransactionTemplate(txManager)
-                    .executeWithoutResult(tx -> service.execute(sub, key, request, () -> {
-                        claimed.countDown();
-                        await(release);
-                        if (!commit) {
-                            throw new HolderRollback();
-                        }
-                        return new IdempotentResult(
-                                201, Map.of("Location", "/api/v1/tasks/held"), Map.of("id", "held"), null);
-                    })));
+            done =
+                    CompletableFuture.runAsync(() ->
+                            new TransactionTemplate(txManager)
+                                    .executeWithoutResult(tx ->
+                                            service.execute(
+                                                    sub,
+                                                    key,
+                                                    request,
+                                                    () -> {
+                                                        claimed.countDown();
+                                                        await(release);
+                                                        if (!commit) {
+                                                            throw new HolderRollback();
+                                                        }
+                                                        return new IdempotentResult(
+                                                                201,
+                                                                Map.of(
+                                                                        "Location",
+                                                                        "/api/v1/tasks/held"),
+                                                                Map.of("id", "held"),
+                                                                null);
+                                                    })));
             assertThat(await(claimed)).as("holder claimed the key").isTrue();
         }
 
@@ -105,8 +117,8 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
             release.countDown();
             try {
                 done.join();
-            } catch (CompletionException e) {
-                assertThat(e.getCause()).isInstanceOf(HolderRollback.class);
+            } catch (CompletionException exception) {
+                assertThat(exception.getCause()).isInstanceOf(HolderRollback.class);
             }
         }
     }
@@ -114,9 +126,9 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
     private static boolean await(CountDownLatch latch) {
         try {
             return latch.await(30, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
+            throw new IllegalStateException(exception);
         }
     }
 
@@ -132,37 +144,46 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
         return CompletableFuture.supplyAsync(() -> {
             try {
                 return mvc.perform(create(body)).andReturn();
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
+            } catch (Exception exception) {
+                throw new IllegalStateException(exception);
             }
         });
     }
 
     /** True once Postgres reports a backend blocked on a lock inside the claim statement. */
     private boolean claimIsBlockedInDatabase() {
-        Integer n = jdbc.queryForObject(
-                "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
-                        + " AND query LIKE 'INSERT INTO idempotency_key%'",
-                Integer.class);
-        return n != null && n > 0;
+        Integer count =
+                jdbc.queryForObject(
+                        "SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'"
+                                + " AND query LIKE 'INSERT INTO idempotency_key%'",
+                        Integer.class);
+        return count != null && count > 0;
     }
 
     /** Proves the second request is really waiting on the holder, not just slow or not started. */
     private void awaitBlocked(CompletableFuture<MvcResult> second) throws InterruptedException {
-        // Upper bound only: a cold first request on a slow CI runner can take seconds to reach the database.
-        Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(25)).untilAsserted(() -> {
-            assertThat(second).as("second request returned before blocking").isNotDone();
-            assertThat(claimIsBlockedInDatabase()).as("second request blocked on the claim").isTrue();
-        });
+        // Upper bound only: a cold first request on a slow CI runner can take seconds to reach the
+        // database.
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(25))
+                .untilAsserted(() -> {
+                    assertThat(second).as("second request returned before blocking").isNotDone();
+                    assertThat(claimIsBlockedInDatabase())
+                            .as("second request blocked on the claim")
+                            .isTrue();
+                });
         assertThat(second).isNotDone();
     }
 
     private int taskCount() {
-        return jdbc.queryForObject("SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub);
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub);
     }
 
     private int keyRows() {
-        return jdbc.queryForObject("SELECT count(*) FROM idempotency_key WHERE user_id = ?", Integer.class, sub);
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM idempotency_key WHERE user_id = ?", Integer.class, sub);
     }
 
     @Test
@@ -177,7 +198,8 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(201);
         assertThat(result.getResponse().getHeader("Idempotent-Replayed")).isEqualTo("true");
         assertThat(result.getResponse().getContentAsString()).isEqualTo("{\"id\":\"held\"}");
-        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION)).isEqualTo("/api/v1/tasks/held");
+        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo("/api/v1/tasks/held");
         assertThat(taskCount()).as("second request created nothing").isZero();
         assertThat(keyRows()).isEqualTo(1);
     }
@@ -221,19 +243,23 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
         MvcResult result;
         try {
             result = second.get(15, TimeUnit.SECONDS);
-        } catch (Exception e) {
+        } catch (Exception exception) {
             holder.rollback();
-            throw e;
+            throw exception;
         }
         long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
 
-        assertThat(elapsedMs).as("really waited for the 2s query timeout").isGreaterThanOrEqualTo(1800);
+        assertThat(elapsedMs)
+                .as("really waited for the 2s query timeout")
+                .isGreaterThanOrEqualTo(1800);
         assertThat(result.getResponse().getStatus()).isEqualTo(409);
         assertThat(result.getResponse().getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("1");
-        assertThat(result.getResponse().getContentAsString()).contains("\"code\":\"IDEMPOTENCY_IN_PROGRESS\"");
+        assertThat(result.getResponse().getContentAsString())
+                .contains("\"code\":\"IDEMPOTENCY_IN_PROGRESS\"");
         assertThat(taskCount()).isZero();
 
-        // The timed-out transaction rolled back cleanly: once the holder commits, the same key replays
+        // The timed-out transaction rolled back cleanly: once the holder commits, the same key
+        // replays
         holder.commit();
         MvcResult retry = mvc.perform(create(BODY)).andReturn();
         assertThat(retry.getResponse().getStatus()).isEqualTo(201);

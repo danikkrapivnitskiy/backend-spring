@@ -7,7 +7,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-/** Scheduling is enabled only together with this job, so switching it off leaves no scheduler running. */
+/**
+ * Scheduling is enabled only together with this job, so switching it off leaves no scheduler
+ * running.
+ */
 @Component
 @EnableScheduling
 @ConditionalOnProperty(name = "app.idempotency.cleanup-enabled", havingValue = "true")

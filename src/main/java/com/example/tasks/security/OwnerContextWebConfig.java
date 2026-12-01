@@ -18,25 +18,28 @@ public class OwnerContextWebConfig implements WebMvcConfigurer {
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-        resolvers.add(new HandlerMethodArgumentResolver() {
-            @Override
-            public boolean supportsParameter(MethodParameter parameter) {
-                return OwnerContext.class.equals(parameter.getParameterType());
-            }
+        resolvers.add(
+                new HandlerMethodArgumentResolver() {
+                    @Override
+                    public boolean supportsParameter(MethodParameter parameter) {
+                        return OwnerContext.class.equals(parameter.getParameterType());
+                    }
 
-            @Override
-            public Object resolveArgument(
-                    MethodParameter parameter,
-                    ModelAndViewContainer mav,
-                    NativeWebRequest request,
-                    WebDataBinderFactory binderFactory) {
-                Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-                if (authentication != null && authentication.getPrincipal() instanceof Jwt jwt) {
-                    return OwnerContext.from(jwt);
-                }
-                // Unreachable behind the filter chain; failing loudly beats a null owner
-                throw new IllegalStateException("No JWT principal in the security context");
-            }
-        });
+                    @Override
+                    public Object resolveArgument(
+                            MethodParameter parameter,
+                            ModelAndViewContainer mav,
+                            NativeWebRequest request,
+                            WebDataBinderFactory binderFactory) {
+                        Authentication authentication =
+                                SecurityContextHolder.getContext().getAuthentication();
+                        if (authentication != null
+                                && authentication.getPrincipal() instanceof Jwt jwt) {
+                            return OwnerContext.from(jwt);
+                        }
+                        // Unreachable behind the filter chain; failing loudly beats a null owner
+                        throw new IllegalStateException("No JWT principal in the security context");
+                    }
+                });
     }
 }

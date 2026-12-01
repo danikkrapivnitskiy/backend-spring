@@ -14,11 +14,13 @@ class AppPropertiesTest {
     @EnableConfigurationProperties(AppProperties.class)
     static class PropsConfig {}
 
-    // Loads the real application.yml with the dev profile, so the shipped defaults are what is validated
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withInitializer(new ConfigDataApplicationContextInitializer())
-            .withUserConfiguration(PropsConfig.class)
-            .withPropertyValues("spring.profiles.active=dev");
+    // Loads the real application.yml with the dev profile, so the shipped defaults are what is
+    // validated
+    private final ApplicationContextRunner runner =
+            new ApplicationContextRunner()
+                    .withInitializer(new ConfigDataApplicationContextInitializer())
+                    .withUserConfiguration(PropsConfig.class)
+                    .withPropertyValues("spring.profiles.active=dev");
 
     @Test
     void shippedDevDefaultsAreValid() {
@@ -30,18 +32,20 @@ class AppPropertiesTest {
 
     @Test
     void zeroMaxPageSizeStopsStartup() {
-        runner.withPropertyValues("app.pagination.max-size=0").run(ctx -> {
-            assertThat(ctx).hasFailed();
-            assertThat(ctx.getStartupFailure()).rootCause().hasMessageContaining("maxSize");
-        });
+        runner.withPropertyValues("app.pagination.max-size=0")
+                .run(ctx -> {
+                    assertThat(ctx).hasFailed();
+                    assertThat(ctx.getStartupFailure()).rootCause().hasMessageContaining("maxSize");
+                });
     }
 
     @Test
     void defaultSizeAboveMaxStopsStartup() {
-        runner.withPropertyValues("app.pagination.default-size=101").run(ctx -> {
-            assertThat(ctx).hasFailed();
-            assertThat(ctx.getStartupFailure()).hasStackTraceContaining("must not exceed");
-        });
+        runner.withPropertyValues("app.pagination.default-size=101")
+                .run(ctx -> {
+                    assertThat(ctx).hasFailed();
+                    assertThat(ctx.getStartupFailure()).hasStackTraceContaining("must not exceed");
+                });
     }
 
     @Test

@@ -28,14 +28,18 @@ import org.springframework.test.web.servlet.ResultActions;
 @Feature("Security")
 @Story("JWT validation")
 @WebMvcTest(controllers = SecurityTestController.class)
-@Import({SecurityTestController.class, AppConfig.class, SecurityConfig.class, OwnerContextWebConfig.class})
+@Import({
+    SecurityTestController.class,
+    AppConfig.class,
+    SecurityConfig.class,
+    OwnerContextWebConfig.class
+})
 @ActiveProfiles("test")
 class SecurityWebTest {
 
     private static final String URL = "/secured/owner";
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
     private ResultActions getWith(String token) throws Exception {
         return mvc.perform(get(URL).header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
@@ -60,8 +64,11 @@ class SecurityWebTest {
 
     @Test
     void nameClaimBecomesDisplayName() throws Exception {
-        String token = TestTokens.signedWithTestKey(
-                TestTokens.claims("alice", Duration.ofHours(1)).claim("name", "Alice A.").build());
+        String token =
+                TestTokens.signedWithTestKey(
+                        TestTokens.claims("alice", Duration.ofHours(1))
+                                .claim("name", "Alice A.")
+                                .build());
         getWith(token).andExpect(jsonPath("$.displayName").value("Alice A."));
     }
 
@@ -80,15 +87,19 @@ class SecurityWebTest {
 
     @Test
     void tokenSignedWithDifferentKeyIs401() throws Exception {
-        assertUnauthorized(getWith(
-                TestTokens.signedWithOtherKey(TestTokens.claims("mallory", Duration.ofHours(1)).build())));
+        assertUnauthorized(
+                getWith(
+                        TestTokens.signedWithOtherKey(
+                                TestTokens.claims("mallory", Duration.ofHours(1)).build())));
     }
 
     @Test
     void expiredTokenIs401() throws Exception {
         // Well past the validator's default 60 s clock skew
-        assertUnauthorized(getWith(
-                TestTokens.signedWithTestKey(TestTokens.claims("alice", Duration.ofHours(-1)).build())));
+        assertUnauthorized(
+                getWith(
+                        TestTokens.signedWithTestKey(
+                                TestTokens.claims("alice", Duration.ofHours(-1)).build())));
     }
 
     @Test
@@ -103,8 +114,12 @@ class SecurityWebTest {
 
     @Test
     void tokenWithoutSubIs401() throws Exception {
-        assertUnauthorized(getWith(TestTokens.signedWithTestKey(
-                TestTokens.claims(null, Duration.ofHours(1)).claim("name", "x").build())));
+        assertUnauthorized(
+                getWith(
+                        TestTokens.signedWithTestKey(
+                                TestTokens.claims(null, Duration.ofHours(1))
+                                        .claim("name", "x")
+                                        .build())));
     }
 
     @Test

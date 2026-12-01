@@ -62,18 +62,20 @@ class TaskServiceTest {
     private final TaskRepository tasks = mock(TaskRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final CategoryService categories = mock(CategoryService.class);
-    private final AppProperties props = new AppProperties(
-            new AppProperties.Pagination(20, 100),
-            new AppProperties.Idempotency(Duration.ofHours(24), true, "0 0 * * * *"),
-            new AppProperties.Observability(200, "X-Correlation-Id"),
-            new AppProperties.OpenApi(false),
-            new AppProperties.Security("classpath:x", null));
+    private final AppProperties props =
+            new AppProperties(
+                    new AppProperties.Pagination(20, 100),
+                    new AppProperties.Idempotency(Duration.ofHours(24), true, "0 0 * * * *"),
+                    new AppProperties.Observability(200, "X-Correlation-Id"),
+                    new AppProperties.OpenApi(false),
+                    new AppProperties.Security("classpath:x", null));
 
     private TaskService service;
 
     @BeforeEach
     void setUp() {
-        service = new TaskService(tasks, users, categories, props, Clock.fixed(NOW, ZoneOffset.UTC));
+        service =
+                new TaskService(tasks, users, categories, props, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static TaskDetailView view(TaskStatus status, long version) {
@@ -86,7 +88,8 @@ class TaskServiceTest {
     void pastDueDateIsRejectedAndNothingIsWritten() {
         var cmd = new CreateTaskCommand("t", null, NOW.minusSeconds(1), null);
 
-        assertThatThrownBy(() -> service.create(ALICE, cmd)).isInstanceOf(InvalidDueDateException.class);
+        assertThatThrownBy(() -> service.create(ALICE, cmd))
+                .isInstanceOf(InvalidDueDateException.class);
         verify(users, never()).upsert(any(), any());
         verify(tasks, never()).create(any());
     }
@@ -95,7 +98,8 @@ class TaskServiceTest {
     void dueDateEqualToNowIsRejectedBecauseItMustBeStrictlyInTheFuture() {
         var cmd = new CreateTaskCommand("t", null, NOW, null);
 
-        assertThatThrownBy(() -> service.create(ALICE, cmd)).isInstanceOf(InvalidDueDateException.class);
+        assertThatThrownBy(() -> service.create(ALICE, cmd))
+                .isInstanceOf(InvalidDueDateException.class);
     }
 
     @Test
@@ -105,23 +109,30 @@ class TaskServiceTest {
         verify(tasks).create(any());
     }
 
-
     @Test
     void dueDateAtTheHundredYearBoundIsAcceptedAndOneSecondBeyondIsRejected() {
-        Instant latest = NOW.atZone(ZoneOffset.UTC).plusYears(TaskService.MAX_DUE_DATE_YEARS_AHEAD).toInstant();
+        Instant latest =
+                NOW.atZone(ZoneOffset.UTC)
+                        .plusYears(TaskService.MAX_DUE_DATE_YEARS_AHEAD)
+                        .toInstant();
 
         service.create(ALICE, new CreateTaskCommand("t", null, latest, null));
         verify(tasks).create(any());
 
-        assertThatThrownBy(() -> service.create(ALICE, new CreateTaskCommand("t", null, latest.plusSeconds(1), null)))
+        assertThatThrownBy(() ->
+                        service.create(
+                                ALICE,
+                                new CreateTaskCommand("t", null, latest.plusSeconds(1), null)))
                 .isInstanceOf(InvalidDueDateException.class);
     }
 
     @Test
     void absurdFutureDueDateIsRejectedWithoutTouchingStorage() {
-        var cmd = new CreateTaskCommand("t", null, Instant.parse("+999999999-12-31T23:59:59Z"), null);
+        var cmd =
+                new CreateTaskCommand("t", null, Instant.parse("+999999999-12-31T23:59:59Z"), null);
 
-        assertThatThrownBy(() -> service.create(ALICE, cmd)).isInstanceOf(InvalidDueDateException.class);
+        assertThatThrownBy(() -> service.create(ALICE, cmd))
+                .isInstanceOf(InvalidDueDateException.class);
         verify(users, never()).upsert(any(), any());
         verify(tasks, never()).create(any());
     }
@@ -159,13 +170,15 @@ class TaskServiceTest {
         verify(tasks, never()).updateStatus(any(), any(), any(), anyLong());
     }
 
-    // The mocks below accept any owner on purpose, so the verify() calls are what pin the owner scoping
+    // The mocks below accept any owner on purpose, so the verify() calls are what pin the owner
+    // scoping
     @Test
     void everyOperationHitsTheRepositoryWithTheCallersOwnerIdOnly() {
         TaskDetailView current = view(TaskStatus.TODO, 1);
         UUID id = current.id();
         when(tasks.findDetail(eq(id), anyString())).thenReturn(Optional.of(current));
-        when(tasks.updateStatus(eq(id), anyString(), any(), anyLong())).thenReturn(Optional.of(view(TaskStatus.DONE, 2)));
+        when(tasks.updateStatus(eq(id), anyString(), any(), anyLong()))
+                .thenReturn(Optional.of(view(TaskStatus.DONE, 2)));
         when(tasks.delete(eq(id), anyString())).thenReturn(true);
         when(tasks.findPage(any())).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
         when(tasks.create(any())).thenReturn(current);
@@ -194,7 +207,8 @@ class TaskServiceTest {
         UUID id = UUID.randomUUID();
         when(tasks.delete(id, "alice")).thenReturn(false);
 
-        assertThatThrownBy(() -> service.delete(ALICE, id)).isInstanceOf(TaskNotFoundException.class);
+        assertThatThrownBy(() -> service.delete(ALICE, id))
+                .isInstanceOf(TaskNotFoundException.class);
     }
 
     // ---- status transitions ----
@@ -203,8 +217,12 @@ class TaskServiceTest {
         List<Arguments> all = new java.util.ArrayList<>();
         for (TaskStatus from : TaskStatus.values()) {
             for (TaskStatus to : TaskStatus.values()) {
-                boolean allowed = (from == TaskStatus.TODO && (to == TaskStatus.IN_PROGRESS || to == TaskStatus.CANCELLED))
-                        || (from == TaskStatus.IN_PROGRESS && (to == TaskStatus.DONE || to == TaskStatus.CANCELLED));
+                boolean allowed =
+                        (from == TaskStatus.TODO
+                                        && (to == TaskStatus.IN_PROGRESS
+                                                || to == TaskStatus.CANCELLED))
+                                || (from == TaskStatus.IN_PROGRESS
+                                        && (to == TaskStatus.DONE || to == TaskStatus.CANCELLED));
                 all.add(Arguments.of(from, to, allowed));
             }
         }
@@ -236,7 +254,12 @@ class TaskServiceTest {
         TaskDetailView current = view(TaskStatus.DONE, 3);
         when(tasks.findDetail(current.id(), "alice")).thenReturn(Optional.of(current));
 
-        assertThatThrownBy(() -> service.updateStatus(ALICE, current.id(), TaskStatus.TODO, new VersionPrecondition.Exactly(2)))
+        assertThatThrownBy(() ->
+                        service.updateStatus(
+                                ALICE,
+                                current.id(),
+                                TaskStatus.TODO,
+                                new VersionPrecondition.Exactly(2)))
                 .isInstanceOf(PreconditionFailedException.class);
     }
 
@@ -245,8 +268,12 @@ class TaskServiceTest {
         TaskDetailView current = view(TaskStatus.TODO, 3);
         when(tasks.findDetail(current.id(), "alice")).thenReturn(Optional.of(current));
 
-        assertThatThrownBy(() -> service.updateStatus(
-                        ALICE, current.id(), TaskStatus.IN_PROGRESS, new VersionPrecondition.Unmatchable()))
+        assertThatThrownBy(() ->
+                        service.updateStatus(
+                                ALICE,
+                                current.id(),
+                                TaskStatus.IN_PROGRESS,
+                                new VersionPrecondition.Unmatchable()))
                 .isInstanceOf(PreconditionFailedException.class);
         verify(tasks, never()).updateStatus(any(), any(), any(), anyLong());
     }
@@ -259,7 +286,10 @@ class TaskServiceTest {
         when(tasks.updateStatus(eq(current.id()), eq("alice"), eq(TaskStatus.IN_PROGRESS), eq(3L)))
                 .thenReturn(Optional.of(view(TaskStatus.IN_PROGRESS, 4)));
 
-        assertThat(service.updateStatus(ALICE, current.id(), TaskStatus.IN_PROGRESS, precondition).version())
+        assertThat(
+                        service.updateStatus(
+                                        ALICE, current.id(), TaskStatus.IN_PROGRESS, precondition)
+                                .version())
                 .isEqualTo(4);
     }
 
@@ -271,9 +301,11 @@ class TaskServiceTest {
     void taskDeletedBetweenReadAndWriteIsNotFound() {
         TaskDetailView current = view(TaskStatus.TODO, 3);
         when(tasks.findDetail(current.id(), "alice")).thenReturn(Optional.of(current));
-        when(tasks.updateStatus(current.id(), "alice", TaskStatus.IN_PROGRESS, 3)).thenReturn(Optional.empty());
+        when(tasks.updateStatus(current.id(), "alice", TaskStatus.IN_PROGRESS, 3))
+                .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.updateStatus(ALICE, current.id(), TaskStatus.IN_PROGRESS, ANY))
+        assertThatThrownBy(() ->
+                        service.updateStatus(ALICE, current.id(), TaskStatus.IN_PROGRESS, ANY))
                 .isInstanceOf(TaskNotFoundException.class);
     }
 
@@ -287,12 +319,12 @@ class TaskServiceTest {
 
         ArgumentCaptor<TaskListQuery> captor = ArgumentCaptor.forClass(TaskListQuery.class);
         verify(tasks).findPage(captor.capture());
-        TaskListQuery q = captor.getValue();
-        assertThat(q.page()).isZero();
-        assertThat(q.size()).isEqualTo(20);
-        assertThat(q.sortField()).isEqualTo(TaskSortField.CREATED_AT);
-        assertThat(q.ascending()).isFalse();
-        assertThat(q.ownerId()).isEqualTo("alice");
+        TaskListQuery query = captor.getValue();
+        assertThat(query.page()).isZero();
+        assertThat(query.size()).isEqualTo(20);
+        assertThat(query.sortField()).isEqualTo(TaskSortField.CREATED_AT);
+        assertThat(query.ascending()).isFalse();
+        assertThat(query.ownerId()).isEqualTo("alice");
     }
 
     @ParameterizedTest
@@ -300,7 +332,7 @@ class TaskServiceTest {
     void sizeOutsideBoundsIsRejected(int size) {
         assertThatThrownBy(() -> service.list(ALICE, null, null, 0, size, null))
                 .isInstanceOf(InvalidPageRequestException.class)
-                .extracting(e -> ((InvalidPageRequestException) e).field())
+                .extracting(exception -> ((InvalidPageRequestException) exception).field())
                 .isEqualTo("size");
     }
 
@@ -310,12 +342,11 @@ class TaskServiceTest {
                 .isInstanceOf(InvalidPageRequestException.class);
     }
 
-
     @Test
     void pageWhoseOffsetOverflowsAnIntIsRejected() {
         assertThatThrownBy(() -> service.list(ALICE, null, null, Integer.MAX_VALUE, 100, null))
                 .isInstanceOf(InvalidPageRequestException.class)
-                .extracting(e -> ((InvalidPageRequestException) e).field())
+                .extracting(exception -> ((InvalidPageRequestException) exception).field())
                 .isEqualTo("page");
         verify(tasks, never()).findPage(any());
     }
@@ -331,7 +362,8 @@ class TaskServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"title,asc", "createdAt,sideways", "createdAt,asc,extra", ",desc", "id"})
+    @ValueSource(
+            strings = {"title,asc", "createdAt,sideways", "createdAt,asc,extra", ",desc", "id"})
     void unknownSortFieldOrDirectionIsRejected(String sort) {
         assertThatThrownBy(() -> service.list(ALICE, null, null, 0, 10, sort))
                 .isInstanceOf(InvalidPageRequestException.class);

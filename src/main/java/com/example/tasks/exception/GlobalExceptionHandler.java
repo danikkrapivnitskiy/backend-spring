@@ -41,30 +41,42 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ResponseEntity<ProblemDetail> onBeanValidation(MethodArgumentNotValidException ex) {
-        List<FieldViolation> errors = ex.getBindingResult().getAllErrors().stream()
-                .map(error -> new FieldViolation(
-                        error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName(),
-                        error.getDefaultMessage()))
-                .toList();
+        List<FieldViolation> errors =
+                ex.getBindingResult().getAllErrors().stream()
+                        .map(error ->
+                                new FieldViolation(
+                                        error instanceof FieldError fieldError
+                                                ? fieldError.getField()
+                                                : error.getObjectName(),
+                                        error.getDefaultMessage()))
+                        .toList();
         return validation(errors);
     }
 
     @ExceptionHandler(HandlerMethodValidationException.class)
     ResponseEntity<ProblemDetail> onMethodValidation(HandlerMethodValidationException ex) {
-        List<FieldViolation> errors = ex.getParameterValidationResults().stream()
-                .flatMap(result -> result.getResolvableErrors().stream()
-                        .map(error -> new FieldViolation(
-                                result.getMethodParameter().getParameterName(), error.getDefaultMessage())))
-                .toList();
+        List<FieldViolation> errors =
+                ex.getParameterValidationResults().stream()
+                        .flatMap(result ->
+                                result.getResolvableErrors().stream()
+                                        .map(error ->
+                                                new FieldViolation(
+                                                        result.getMethodParameter()
+                                                                .getParameterName(),
+                                                        error.getDefaultMessage())))
+                        .toList();
         return validation(errors);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
     ResponseEntity<ProblemDetail> onConstraintViolation(ConstraintViolationException ex) {
-        List<FieldViolation> errors = ex.getConstraintViolations().stream()
-                .map(violation -> new FieldViolation(
-                        lastNode(violation.getPropertyPath().toString()), violation.getMessage()))
-                .toList();
+        List<FieldViolation> errors =
+                ex.getConstraintViolations().stream()
+                        .map(violation ->
+                                new FieldViolation(
+                                        lastNode(violation.getPropertyPath().toString()),
+                                        violation.getMessage()))
+                        .toList();
         return validation(errors);
     }
 
@@ -131,7 +143,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     ResponseEntity<ProblemDetail> onMethodNotAllowed(HttpRequestMethodNotSupportedException ex) {
         return withHeadersOf(
-                ex, clientError(HttpStatus.METHOD_NOT_ALLOWED, "METHOD_NOT_ALLOWED", "Method not supported here", ex));
+                ex,
+                clientError(
+                        HttpStatus.METHOD_NOT_ALLOWED,
+                        "METHOD_NOT_ALLOWED",
+                        "Method not supported here",
+                        ex));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
@@ -145,10 +162,15 @@ public class GlobalExceptionHandler {
                         ex));
     }
 
-    // Not part of the error table in docs/04; without it a bad Accept header would surface as a misleading 500
+    // Not part of the error table in docs/04; without it a bad Accept header would surface as a
+    // misleading 500
     @ExceptionHandler(HttpMediaTypeNotAcceptableException.class)
     ResponseEntity<ProblemDetail> onNotAcceptable(HttpMediaTypeNotAcceptableException ex) {
-        return clientError(HttpStatus.NOT_ACCEPTABLE, "NOT_ACCEPTABLE", "Requested media type is not available", ex);
+        return clientError(
+                HttpStatus.NOT_ACCEPTABLE,
+                "NOT_ACCEPTABLE",
+                "Requested media type is not available",
+                ex);
     }
 
     @ExceptionHandler(InvalidStatusTransitionException.class)
@@ -184,17 +206,26 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Pool exhaustion: Hikari gives up after connection-timeout with a SQLTransientConnectionException.
-     * Only that cause becomes 503; any other transaction/connection failure stays a 500.
+     * Pool exhaustion: Hikari gives up after connection-timeout with a
+     * SQLTransientConnectionException. Only that cause becomes 503; any other
+     * transaction/connection failure stays a 500.
      */
-    @ExceptionHandler({CannotCreateTransactionException.class, CannotGetJdbcConnectionException.class})
+    @ExceptionHandler({
+        CannotCreateTransactionException.class,
+        CannotGetJdbcConnectionException.class
+    })
     ResponseEntity<ProblemDetail> onConnectionUnavailable(NestedRuntimeException ex) {
         if (ex.contains(SQLTransientConnectionException.class)) {
             log.error("Database connection could not be acquired", ex);
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                     .header(HttpHeaders.RETRY_AFTER, "1")
-                    .body(body(HttpStatus.SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE",
-                            "The service is temporarily overloaded; retry shortly", null).getBody());
+                    .body(
+                            body(
+                                            HttpStatus.SERVICE_UNAVAILABLE,
+                                            "SERVICE_UNAVAILABLE",
+                                            "The service is temporarily overloaded; retry shortly",
+                                            null)
+                                    .getBody());
         }
         return onUnexpected(ex);
     }
@@ -202,20 +233,29 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(Exception.class)
     ResponseEntity<ProblemDetail> onUnexpected(Exception ex) {
         log.error("Unhandled exception", ex);
-        return body(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error", null);
+        return body(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "INTERNAL_ERROR",
+                "Unexpected server error",
+                null);
     }
 
     private ResponseEntity<ProblemDetail> validation(List<FieldViolation> errors) {
-        log.warn("{} VALIDATION_FAILED ({} violation(s))", HttpStatus.BAD_REQUEST.value(), errors.size());
+        log.warn(
+                "{} VALIDATION_FAILED ({} violation(s))",
+                HttpStatus.BAD_REQUEST.value(),
+                errors.size());
         log.debug("Validation violations: {}", errors);
-        return body(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
+        return body(
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request validation failed", errors);
     }
 
     private ResponseEntity<ProblemDetail> clientError(HttpStatus status, ApplicationException ex) {
         return clientError(status, ex.code(), ex.getMessage(), ex);
     }
 
-    private ResponseEntity<ProblemDetail> clientError(HttpStatus status, String code, String detail, Exception ex) {
+    private ResponseEntity<ProblemDetail> clientError(
+            HttpStatus status, String code, String detail, Exception ex) {
         // WARN carries only server-controlled values: messages can echo client input or SQL.
         // The full message is DEBUG-only; a stack trace per 4xx is noise.
         log.warn("{} {} ({})", status.value(), code, ex.getClass().getSimpleName());
@@ -235,7 +275,8 @@ public class GlobalExceptionHandler {
     }
 
     // Keeps headers like Allow / Accept that Spring computes for these errors
-    private ResponseEntity<ProblemDetail> withHeadersOf(ErrorResponse ex, ResponseEntity<ProblemDetail> response) {
+    private ResponseEntity<ProblemDetail> withHeadersOf(
+            ErrorResponse ex, ResponseEntity<ProblemDetail> response) {
         return ResponseEntity.status(response.getStatusCode())
                 .headers(ex.getHeaders())
                 .body(response.getBody());

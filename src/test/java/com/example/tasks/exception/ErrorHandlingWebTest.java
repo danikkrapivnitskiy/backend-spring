@@ -2,9 +2,9 @@ package com.example.tasks.exception;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
-import static org.hamcrest.Matchers.matchesPattern;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,11 +39,21 @@ import org.springframework.test.web.servlet.ResultActions;
 @Feature("Error handling")
 @Story("RFC 9457 problem responses")
 @WebMvcTest(controllers = {ErrorTestController.class, ValidatedErrorTestController.class})
-@Import({ErrorTestController.class, ValidatedErrorTestController.class, AppConfig.class, SecurityConfig.class, OwnerContextWebConfig.class, ErrorHandlingWebTest.AuthenticatedRequests.class})
+@Import({
+    ErrorTestController.class,
+    ValidatedErrorTestController.class,
+    AppConfig.class,
+    SecurityConfig.class,
+    OwnerContextWebConfig.class,
+    ErrorHandlingWebTest.AuthenticatedRequests.class
+})
 @ActiveProfiles("test")
 class ErrorHandlingWebTest {
 
-    /** Real security is active; every request carries a valid JWT so these tests stay about error mapping. */
+    /**
+     * Real security is active; every request carries a valid JWT so these tests stay about error
+     * mapping.
+     */
     @TestConfiguration
     static class AuthenticatedRequests {
         @Bean
@@ -52,10 +62,10 @@ class ErrorHandlingWebTest {
         }
     }
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
-    private ResultActions assertProblem(ResultActions result, int status, String code) throws Exception {
+    private ResultActions assertProblem(ResultActions result, int status, String code)
+            throws Exception {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.status").value(status))
@@ -76,7 +86,8 @@ class ErrorHandlingWebTest {
         "precondition,412,PRECONDITION_FAILED",
         "optimistic,409,CONCURRENT_MODIFICATION"
     })
-    void applicationExceptionsMapToStatusAndCode(String kind, int status, String code) throws Exception {
+    void applicationExceptionsMapToStatusAndCode(String kind, int status, String code)
+            throws Exception {
         assertProblem(mvc.perform(get("/test/throw/" + kind)), status, code)
                 .andExpect(content().string(not(containsString("secret_column"))));
     }
@@ -99,9 +110,10 @@ class ErrorHandlingWebTest {
     @Test
     void beanValidationListsFieldErrors() throws Exception {
         assertProblem(
-                        mvc.perform(post("/test/body")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"title\":\" \"}")),
+                        mvc.perform(
+                                post("/test/body")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"title\":\" \"}")),
                         400,
                         "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.errors", hasSize(1)))
@@ -117,7 +129,10 @@ class ErrorHandlingWebTest {
 
     @Test
     void classLevelConstraintViolationIsValidationFailed() throws Exception {
-        assertProblem(mvc.perform(get("/test/constraint").param("size", "0")), 400, "VALIDATION_FAILED")
+        assertProblem(
+                        mvc.perform(get("/test/constraint").param("size", "0")),
+                        400,
+                        "VALIDATION_FAILED")
                 .andExpect(jsonPath("$.errors[0].field").value("size"));
     }
 
@@ -136,9 +151,10 @@ class ErrorHandlingWebTest {
     @Test
     void malformedJsonIsMalformedRequest() throws Exception {
         assertProblem(
-                        mvc.perform(post("/test/body")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{not json")),
+                        mvc.perform(
+                                post("/test/body")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{not json")),
                         400,
                         "MALFORMED_REQUEST")
                 .andExpect(jsonPath("$.errors").doesNotExist())
@@ -148,9 +164,10 @@ class ErrorHandlingWebTest {
     @Test
     void unknownEnumValueIsMalformedRequest() throws Exception {
         assertProblem(
-                        mvc.perform(post("/test/enum")
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"color\":\"PURPLE\"}")),
+                        mvc.perform(
+                                post("/test/enum")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"color\":\"PURPLE\"}")),
                         400,
                         "MALFORMED_REQUEST")
                 .andExpect(jsonPath("$.detail").value("Field 'color' has an invalid value"));
@@ -178,7 +195,9 @@ class ErrorHandlingWebTest {
     @Test
     void unacceptableMediaTypeIs406() throws Exception {
         assertProblem(
-                mvc.perform(get("/test/json").accept(MediaType.APPLICATION_XML)), 406, "NOT_ACCEPTABLE");
+                mvc.perform(get("/test/json").accept(MediaType.APPLICATION_XML)),
+                406,
+                "NOT_ACCEPTABLE");
     }
 
     @Test

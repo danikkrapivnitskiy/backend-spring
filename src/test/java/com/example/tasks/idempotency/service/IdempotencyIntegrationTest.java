@@ -47,17 +47,13 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
     private static final String REPLAYED = "Idempotent-Replayed";
     private static final int THREADS = 8;
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
-    @Autowired
-    JsonMapper json;
+    @Autowired JsonMapper json;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
-    @Autowired
-    IdempotencyService service;
+    @Autowired IdempotencyService service;
 
     private final List<String> users = new ArrayList<>();
 
@@ -85,24 +81,26 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
                 .content(body);
     }
 
-    private static String text(MvcResult r) {
+    private static String text(MvcResult result) {
         try {
-            return r.getResponse().getContentAsString();
-        } catch (java.io.UnsupportedEncodingException e) {
-            throw new IllegalStateException(e);
+            return result.getResponse().getContentAsString();
+        } catch (java.io.UnsupportedEncodingException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
     private int taskCount(String sub) {
-        return jdbc.queryForObject("SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub);
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub);
     }
 
     private int keyRows(String sub) {
-        return jdbc.queryForObject("SELECT count(*) FROM idempotency_key WHERE user_id = ?", Integer.class, sub);
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM idempotency_key WHERE user_id = ?", Integer.class, sub);
     }
 
-    private String id(MvcResult r) throws Exception {
-        return json.readTree(r.getResponse().getContentAsString()).get("id").asString();
+    private String id(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString()).get("id").asString();
     }
 
     @Test
@@ -115,37 +113,53 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         ExecutorService pool = Executors.newFixedThreadPool(THREADS);
         List<Future<MvcResult>> futures = new ArrayList<>();
         try {
-            for (int i = 0; i < THREADS; i++) {
-                futures.add(pool.submit(() -> {
-                    ready.countDown();
-                    go.await();
-                    return mvc.perform(create(sub, key, body)).andReturn();
-                }));
+            for (int index = 0; index < THREADS; index++) {
+                futures.add(
+                        pool.submit(() -> {
+                            ready.countDown();
+                            go.await();
+                            return mvc.perform(create(sub, key, body)).andReturn();
+                        }));
             }
             assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
             go.countDown();
             List<MvcResult> results = new ArrayList<>();
-            for (Future<MvcResult> f : futures) {
-                results.add(f.get(30, TimeUnit.SECONDS));
+            for (Future<MvcResult> future : futures) {
+                results.add(future.get(30, TimeUnit.SECONDS));
             }
 
             assertThat(results).hasSize(THREADS);
-            assertThat(results).allSatisfy(r -> assertThat(r.getResponse().getStatus()).isEqualTo(201));
+            assertThat(results)
+                    .allSatisfy(
+                            result -> assertThat(result.getResponse().getStatus()).isEqualTo(201));
             Set<String> ids = new java.util.HashSet<>();
-            for (MvcResult r : results) {
-                ids.add(id(r));
+            for (MvcResult result : results) {
+                ids.add(id(result));
             }
             assertThat(ids).as("distinct task ids returned").hasSize(1);
             assertThat(results.stream().map(IdempotencyIntegrationTest::text).distinct())
                     .as("identical bodies")
                     .hasSize(1);
-            assertThat(results.stream().map(r -> r.getResponse().getHeader(HttpHeaders.LOCATION)).distinct())
+            assertThat(
+                            results.stream()
+                                    .map(result ->
+                                            result.getResponse().getHeader(HttpHeaders.LOCATION))
+                                    .distinct())
                     .hasSize(1);
             // Whoever claimed the key first executed; every other request must have been a replay
-            assertThat(results.stream().filter(r -> r.getResponse().getHeader(REPLAYED) == null))
+            assertThat(
+                            results.stream()
+                                    .filter(result ->
+                                            result.getResponse().getHeader(REPLAYED) == null))
                     .as("non-replayed responses")
                     .hasSize(1);
-            assertThat(results.stream().filter(r -> "true".equals(r.getResponse().getHeader(REPLAYED))))
+            assertThat(
+                            results.stream()
+                                    .filter(result ->
+                                            "true"
+                                                    .equals(
+                                                            result.getResponse()
+                                                                    .getHeader(REPLAYED))))
                     .hasSize(THREADS - 1);
             assertThat(taskCount(sub)).isEqualTo(1);
             assertThat(keyRows(sub)).isEqualTo(1);
@@ -160,11 +174,13 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         UUID key = UUID.randomUUID();
         String body = "{\"title\":\"same\",\"description\":\"d\"}";
 
-        MvcResult first = mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
+        MvcResult first =
+                mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
         // Same content, different key order and whitespace: still the same parsed request
-        MvcResult second = mvc.perform(create(sub, key, "{ \"description\":\"d\", \"title\":\"same\" }"))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult second =
+                mvc.perform(create(sub, key, "{ \"description\":\"d\", \"title\":\"same\" }"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
 
         assertThat(first.getResponse().getHeader(REPLAYED)).isNull();
         assertThat(second.getResponse().getHeader(REPLAYED)).isEqualTo("true");
@@ -172,8 +188,10 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
                 .isEqualTo(first.getResponse().getHeader(HttpHeaders.LOCATION));
         assertThat(second.getResponse().getHeader(HttpHeaders.ETAG))
                 .isEqualTo(first.getResponse().getHeader(HttpHeaders.ETAG));
-        assertThat(second.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
-        assertThat(second.getResponse().getContentType()).startsWith(MediaType.APPLICATION_JSON_VALUE);
+        assertThat(second.getResponse().getContentAsString())
+                .isEqualTo(first.getResponse().getContentAsString());
+        assertThat(second.getResponse().getContentType())
+                .startsWith(MediaType.APPLICATION_JSON_VALUE);
         assertThat(taskCount(sub)).isEqualTo(1);
     }
 
@@ -204,9 +222,10 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         assertThat(keyRows(sub)).as("key row after rolled-back attempt").isZero();
         assertThat(taskCount(sub)).isZero();
 
-        MvcResult retry = mvc.perform(create(sub, key, "{\"title\":\"t\",\"dueDate\":\"" + future + "\"}"))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult retry =
+                mvc.perform(create(sub, key, "{\"title\":\"t\",\"dueDate\":\"" + future + "\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
         assertThat(retry.getResponse().getHeader(REPLAYED)).isNull();
         assertThat(taskCount(sub)).isEqualTo(1);
         assertThat(keyRows(sub)).isEqualTo(1);
@@ -230,11 +249,13 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         UUID key = UUID.randomUUID();
         String body = "{\"title\":\"shared key\"}";
 
-        MvcResult a = mvc.perform(create(alice, key, body)).andExpect(status().isCreated()).andReturn();
-        MvcResult b = mvc.perform(create(bob, key, body)).andExpect(status().isCreated()).andReturn();
+        MvcResult aliceResult =
+                mvc.perform(create(alice, key, body)).andExpect(status().isCreated()).andReturn();
+        MvcResult bobResult =
+                mvc.perform(create(bob, key, body)).andExpect(status().isCreated()).andReturn();
 
-        assertThat(b.getResponse().getHeader(REPLAYED)).isNull();
-        assertThat(id(a)).isNotEqualTo(id(b));
+        assertThat(bobResult.getResponse().getHeader(REPLAYED)).isNull();
+        assertThat(id(aliceResult)).isNotEqualTo(id(bobResult));
         assertThat(taskCount(alice)).isEqualTo(1);
         assertThat(taskCount(bob)).isEqualTo(1);
     }
@@ -244,7 +265,8 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         String sub = newUser();
         UUID key = UUID.randomUUID();
         String body = "{\"title\":\"short lived\"}";
-        MvcResult first = mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
+        MvcResult first =
+                mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
         String taskId = id(first);
         String auth = TaskFixtures.bearer(sub);
         mvc.perform(delete("/api/v1/tasks/" + taskId).header(HttpHeaders.AUTHORIZATION, auth))
@@ -252,10 +274,12 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(get("/api/v1/tasks/" + taskId).header(HttpHeaders.AUTHORIZATION, auth))
                 .andExpect(status().isNotFound());
 
-        MvcResult replay = mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
+        MvcResult replay =
+                mvc.perform(create(sub, key, body)).andExpect(status().isCreated()).andReturn();
 
         assertThat(replay.getResponse().getHeader(REPLAYED)).isEqualTo("true");
-        assertThat(replay.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
+        assertThat(replay.getResponse().getContentAsString())
+                .isEqualTo(first.getResponse().getContentAsString());
         assertThat(taskCount(sub)).as("no task is re-created").isZero();
     }
 
@@ -264,17 +288,19 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         String sub = newUser();
         String auth = TaskFixtures.bearer(sub);
 
-        mvc.perform(post("/api/v1/tasks")
-                        .header(HttpHeaders.AUTHORIZATION, auth)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\"}"))
+        mvc.perform(
+                        post("/api/v1/tasks")
+                                .header(HttpHeaders.AUTHORIZATION, auth)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"t\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REQUIRED"));
-        mvc.perform(post("/api/v1/tasks")
-                        .header(HttpHeaders.AUTHORIZATION, auth)
-                        .header(KEY_HEADER, "nope")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\"}"))
+        mvc.perform(
+                        post("/api/v1/tasks")
+                                .header(HttpHeaders.AUTHORIZATION, auth)
+                                .header(KEY_HEADER, "nope")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"t\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
 
@@ -285,20 +311,27 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
     @Test
     void nulInJwtNameFallsBackAndTheTaskIsCreated() throws Exception {
         String sub = newUser();
-        String token = TestTokens.signedWithTestKey(TestTokens.claims(sub, Duration.ofHours(1))
-                .claim("name", "Al\u0000ice")
-                .claim("preferred_username", "alice")
-                .build());
+        String token =
+                TestTokens.signedWithTestKey(
+                        TestTokens.claims(sub, Duration.ofHours(1))
+                                .claim("name", "Al\u0000ice")
+                                .claim("preferred_username", "alice")
+                                .build());
 
-        JsonNode created = json.readTree(mvc.perform(post("/api/v1/tasks")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .header(KEY_HEADER, UUID.randomUUID().toString())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\"}"))
-                .andExpect(status().isCreated())
-                .andReturn()
-                .getResponse()
-                .getContentAsString());
+        JsonNode created =
+                json.readTree(
+                        mvc.perform(
+                                        post("/api/v1/tasks")
+                                                .header(
+                                                        HttpHeaders.AUTHORIZATION,
+                                                        "Bearer " + token)
+                                                .header(KEY_HEADER, UUID.randomUUID().toString())
+                                                .contentType(MediaType.APPLICATION_JSON)
+                                                .content("{\"title\":\"t\"}"))
+                                .andExpect(status().isCreated())
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString());
 
         assertThat(created.get("ownerName").asString()).isEqualTo("alice");
     }
@@ -309,23 +342,27 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         UUID key = UUID.randomUUID();
         insertKey(sub, key, Instant.now().minus(Duration.ofHours(1)));
 
-        MvcResult r = mvc.perform(create(sub, key, "{\"title\":\"after ttl\"}"))
-                .andExpect(status().isCreated())
-                .andReturn();
+        MvcResult result =
+                mvc.perform(create(sub, key, "{\"title\":\"after ttl\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
 
-        assertThat(r.getResponse().getHeader(REPLAYED)).isNull();
+        assertThat(result.getResponse().getHeader(REPLAYED)).isNull();
         assertThat(taskCount(sub)).isEqualTo(1);
         assertThat(keyRows(sub)).isEqualTo(1);
-        assertThat(jdbc.queryForObject(
-                        "SELECT expires_at > now() AND response_status = 201 FROM idempotency_key WHERE user_id = ?",
-                        Boolean.class, sub))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT expires_at > now() AND response_status = 201 FROM idempotency_key WHERE user_id = ?",
+                                Boolean.class,
+                                sub))
                 .as("row refreshed by the take-over")
                 .isTrue();
         // The new claim is a normal live one: a repeat replays it
         mvc.perform(create(sub, key, "{\"title\":\"after ttl\"}"))
                 .andExpect(status().isCreated())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-                        .string(REPLAYED, "true"));
+                .andExpect(
+                        org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                                .string(REPLAYED, "true"));
     }
 
     @Test
@@ -339,8 +376,11 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
 
         assertThat(taskCount(sub)).isZero();
-        assertThat(jdbc.queryForObject(
-                        "SELECT request_hash FROM idempotency_key WHERE user_id = ?", String.class, sub))
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT request_hash FROM idempotency_key WHERE user_id = ?",
+                                String.class,
+                                sub))
                 .isEqualTo("h");
     }
 
@@ -355,7 +395,11 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         int deleted = service.deleteExpired();
 
         assertThat(deleted).isGreaterThanOrEqualTo(1);
-        assertThat(jdbc.queryForList("SELECT key FROM idempotency_key WHERE user_id = ?", UUID.class, sub))
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT key FROM idempotency_key WHERE user_id = ?",
+                                UUID.class,
+                                sub))
                 .containsExactly(alive);
     }
 
@@ -363,6 +407,8 @@ class IdempotencyIntegrationTest extends AbstractIntegrationTest {
         jdbc.update(
                 "INSERT INTO idempotency_key (user_id, key, request_hash, response_status, created_at, expires_at)"
                         + " VALUES (?, ?, 'h', 201, now(), ?)",
-                sub, key, Timestamp.from(expiresAt));
+                sub,
+                key,
+                Timestamp.from(expiresAt));
     }
 }

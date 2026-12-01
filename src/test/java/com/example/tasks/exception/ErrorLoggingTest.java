@@ -23,12 +23,16 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 @WebMvcTest(controllers = ErrorTestController.class)
-@Import({ErrorTestController.class, AppConfig.class, SecurityConfig.class, OwnerContextWebConfig.class})
+@Import({
+    ErrorTestController.class,
+    AppConfig.class,
+    SecurityConfig.class,
+    OwnerContextWebConfig.class
+})
 @ActiveProfiles("test")
 class ErrorLoggingTest {
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
     private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
     private Logger logger;
@@ -53,32 +57,41 @@ class ErrorLoggingTest {
     void clientErrorLogsAtWarnWithoutStackTraceOrExceptionMessage() throws Exception {
         mvc.perform(get("/test/throw/task-not-found").with(jwt()));
 
-        assertThat(appender.list).singleElement().satisfies(e -> {
-            assertThat(e.getLevel()).isEqualTo(Level.WARN);
-            assertThat(e.getThrowableProxy()).isNull();
-            assertThat(e.getFormattedMessage()).contains("404", "TASK_NOT_FOUND", "TaskNotFoundException");
-            assertThat(e.getFormattedMessage()).doesNotContain("00000000-0000-0000-0000-000000000001");
-        });
+        assertThat(appender.list)
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getThrowableProxy()).isNull();
+                    assertThat(event.getFormattedMessage())
+                            .contains("404", "TASK_NOT_FOUND", "TaskNotFoundException");
+                    assertThat(event.getFormattedMessage())
+                            .doesNotContain("00000000-0000-0000-0000-000000000001");
+                });
     }
 
     @Test
     void optimisticLockMessageIsNotLoggedAtWarnOrInfo() throws Exception {
         mvc.perform(get("/test/throw/optimistic").with(jwt()));
 
-        assertThat(appender.list).isNotEmpty().allSatisfy(e -> {
-            assertThat(e.getLevel()).isEqualTo(Level.WARN);
-            assertThat(e.getFormattedMessage()).doesNotContain("secret_column");
-        });
+        assertThat(appender.list)
+                .isNotEmpty()
+                .allSatisfy(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.WARN);
+                    assertThat(event.getFormattedMessage()).doesNotContain("secret_column");
+                });
     }
 
     @Test
     void serverErrorLogsAtErrorWithStackTrace() throws Exception {
         mvc.perform(get("/test/throw/boom").with(jwt()));
 
-        assertThat(appender.list).singleElement().satisfies(e -> {
-            assertThat(e.getLevel()).isEqualTo(Level.ERROR);
-            assertThat(e.getThrowableProxy()).isNotNull();
-            assertThat(e.getThrowableProxy().getClassName()).isEqualTo(IllegalStateException.class.getName());
-        });
+        assertThat(appender.list)
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                    assertThat(event.getThrowableProxy()).isNotNull();
+                    assertThat(event.getThrowableProxy().getClassName())
+                            .isEqualTo(IllegalStateException.class.getName());
+                });
     }
 }

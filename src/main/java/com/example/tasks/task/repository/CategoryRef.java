@@ -11,8 +11,7 @@ import org.hibernate.annotations.Immutable;
 @Table(name = "category")
 class CategoryRef {
 
-    @Id
-    private Long id;
+    @Id private Long id;
 
     private String name;
 

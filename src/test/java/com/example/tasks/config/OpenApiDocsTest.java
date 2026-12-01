@@ -18,18 +18,17 @@ import tools.jackson.databind.json.JsonMapper;
 @ActiveProfiles(profiles = "dev", inheritProfiles = false)
 class OpenApiDocsTest extends AbstractIntegrationTest {
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
-    @Autowired
-    JsonMapper json;
+    @Autowired JsonMapper json;
 
     private JsonNode spec() throws Exception {
-        String body = mvc.perform(get("/v3/api-docs"))
-                .andExpect(status().isOk())
-                .andReturn()
-                .getResponse()
-                .getContentAsString();
+        String body =
+                mvc.perform(get("/v3/api-docs"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
         return json.readTree(body);
     }
 
@@ -46,22 +45,29 @@ class OpenApiDocsTest extends AbstractIntegrationTest {
     @Test
     void documentsEveryEndpointAndItsPreconditionHeaders() throws Exception {
         JsonNode paths = spec().get("paths");
-        assertThat(paths.propertyNames()).containsExactlyInAnyOrder(
-                "/api/v1/tasks", "/api/v1/tasks/{id}", "/api/v1/tasks/{id}/status", "/api/v1/categories");
+        assertThat(paths.propertyNames())
+                .containsExactlyInAnyOrder(
+                        "/api/v1/tasks",
+                        "/api/v1/tasks/{id}",
+                        "/api/v1/tasks/{id}/status",
+                        "/api/v1/categories");
         // the resolved owner is not a client-supplied parameter
         assertThat(paths.at("/~1api~1v1~1tasks/get/parameters").toString()).doesNotContain("owner");
         assertThat(headerParams(paths.at("/~1api~1v1~1tasks/post"))).contains("Idempotency-Key");
         assertThat(headerParams(paths.at("/~1api~1v1~1tasks~1{id}/get"))).contains("If-None-Match");
-        assertThat(headerParams(paths.at("/~1api~1v1~1tasks~1{id}~1status/patch"))).contains("If-Match");
+        assertThat(headerParams(paths.at("/~1api~1v1~1tasks~1{id}~1status/patch")))
+                .contains("If-Match");
     }
 
     private static java.util.List<String> headerParams(JsonNode operation) {
         java.util.List<String> names = new java.util.ArrayList<>();
-        operation.get("parameters").forEach(p -> {
-            if ("header".equals(p.get("in").asString())) {
-                names.add(p.get("name").asString());
-            }
-        });
+        operation
+                .get("parameters")
+                .forEach(parameter -> {
+                    if ("header".equals(parameter.get("in").asString())) {
+                        names.add(parameter.get("name").asString());
+                    }
+                });
         return names;
     }
 }

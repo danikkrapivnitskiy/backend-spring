@@ -39,7 +39,12 @@ public class SecurityConfig {
     private static String[] publicPaths(AppProperties props) {
         List<String> paths = new ArrayList<>(List.of("/actuator/health/**"));
         if (props.openapi().enabled()) {
-            paths.addAll(List.of("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**"));
+            paths.addAll(
+                    List.of(
+                            "/v3/api-docs",
+                            "/v3/api-docs/**",
+                            "/swagger-ui.html",
+                            "/swagger-ui/**"));
         }
         return paths.toArray(String[]::new);
     }
@@ -63,20 +68,28 @@ public class SecurityConfig {
             throws Exception {
         SecurityProblemHandler problems = new SecurityProblemHandler(json);
         return http.csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .sessionManagement(
+                        session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests ->
-                        requests.requestMatchers(publicPaths(props)).permitAll().anyRequest().authenticated())
-                // The one place for the handlers: the resource-server configurer also registers them
+                        requests.requestMatchers(publicPaths(props))
+                                .permitAll()
+                                .anyRequest()
+                                .authenticated())
+                // The one place for the handlers: the resource-server configurer also registers
+                // them
                 // with exception handling, so anonymous and denied requests use them too
-                .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults())
-                        .authenticationEntryPoint(problems)
-                        .accessDeniedHandler(problems))
+                .oauth2ResourceServer(resourceServer ->
+                        resourceServer
+                                .jwt(Customizer.withDefaults())
+                                .authenticationEntryPoint(problems)
+                                .accessDeniedHandler(problems))
                 .build();
     }
 
     /**
      * Declaring our own decoder makes Boot's auto-configured one back off, so the key is bound only
-     * from {@code app.security.public-key-location} (no spring.security.oauth2.resourceserver.* property).
+     * from {@code app.security.public-key-location} (no spring.security.oauth2.resourceserver.*
+     * property).
      */
     @Bean
     JwtDecoder jwtDecoder(AppProperties props, ResourceLoader loader) throws IOException {
@@ -85,19 +98,23 @@ public class SecurityConfig {
         try (InputStream in = location.getInputStream()) {
             key = RsaKeyConverters.x509().convert(in);
         }
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(key)
-                .signatureAlgorithm(SignatureAlgorithm.RS256)
-                .build();
+        NimbusJwtDecoder decoder =
+                NimbusJwtDecoder.withPublicKey(key)
+                        .signatureAlgorithm(SignatureAlgorithm.RS256)
+                        .build();
         decoder.setJwtValidator(validator(props.security().issuer()));
         return decoder;
     }
 
     static OAuth2TokenValidator<Jwt> validator(String issuer) {
-        // Default validators accept a missing exp, so presence of sub and exp is enforced explicitly.
-        // NUL in sub is rejected here: Postgres text cannot store it and it would surface as a 500 later
-        OAuth2TokenValidator<Jwt> base = issuer == null || issuer.isBlank()
-                ? JwtValidators.createDefault()
-                : JwtValidators.createDefaultWithIssuer(issuer);
+        // Default validators accept a missing exp, so presence of sub and exp is enforced
+        // explicitly.
+        // NUL in sub is rejected here: Postgres text cannot store it and it would surface as a 500
+        // later
+        OAuth2TokenValidator<Jwt> base =
+                issuer == null || issuer.isBlank()
+                        ? JwtValidators.createDefault()
+                        : JwtValidators.createDefaultWithIssuer(issuer);
         return new DelegatingOAuth2TokenValidator<>(
                 base,
                 new JwtClaimValidator<Object>("sub", SecurityConfig::isUsableSubject),

@@ -15,6 +15,12 @@ public record TaskSummary(
         @Schema(example = "2026-12-01T09:00:00Z") Instant createdAt) {
 
     static TaskSummary from(TaskListView view) {
-        return new TaskSummary(view.id(), view.title(), view.status(), view.dueDate(), view.categoryName(), view.createdAt());
+        return new TaskSummary(
+                view.id(),
+                view.title(),
+                view.status(),
+                view.dueDate(),
+                view.categoryName(),
+                view.createdAt());
     }
 }

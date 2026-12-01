@@ -39,13 +39,18 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
     }
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+    protected void doFilterInternal(
+            HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        // The first pass stores the id so the ERROR dispatch reuses it instead of generating a new one
+        // The first pass stores the id so the ERROR dispatch reuses it instead of generating a new
+        // one
         String id = (String) request.getAttribute(REQUEST_ATTRIBUTE);
         if (id == null) {
             String incoming = request.getHeader(headerName);
-            id = incoming != null && VALID.matcher(incoming).matches() ? incoming : UUID.randomUUID().toString();
+            id =
+                    incoming != null && VALID.matcher(incoming).matches()
+                            ? incoming
+                            : UUID.randomUUID().toString();
             request.setAttribute(REQUEST_ATTRIBUTE, id);
         }
         MDC.put(MDC_KEY, id);

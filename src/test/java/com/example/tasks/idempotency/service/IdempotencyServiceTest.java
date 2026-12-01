@@ -32,14 +32,19 @@ class IdempotencyServiceTest {
     private static final UUID RESOURCE = UUID.randomUUID();
 
     private final IdempotencyRepository repository = mock(IdempotencyRepository.class);
-    private final AppProperties props = new AppProperties(
-            new AppProperties.Pagination(20, 100),
-            new AppProperties.Idempotency(Duration.ofHours(24), false, "0 0 * * * *"),
-            new AppProperties.Observability(200, "X-Correlation-Id"),
-            new AppProperties.OpenApi(false),
-            new AppProperties.Security("classpath:x", null));
-    private final IdempotencyService service = new IdempotencyService(
-            repository, JsonMapper.builder().build(), props, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final AppProperties props =
+            new AppProperties(
+                    new AppProperties.Pagination(20, 100),
+                    new AppProperties.Idempotency(Duration.ofHours(24), false, "0 0 * * * *"),
+                    new AppProperties.Observability(200, "X-Correlation-Id"),
+                    new AppProperties.OpenApi(false),
+                    new AppProperties.Security("classpath:x", null));
+    private final IdempotencyService service =
+            new IdempotencyService(
+                    repository,
+                    JsonMapper.builder().build(),
+                    props,
+                    Clock.fixed(NOW, ZoneOffset.UTC));
 
     private final AtomicInteger actionRuns = new AtomicInteger();
 
@@ -52,14 +57,19 @@ class IdempotencyServiceTest {
 
     @Test
     void firstExecutionClaimsRunsActionAndStoresTheSerialisedResponse() {
-        when(repository.claim(eq("alice"), eq(KEY), anyString(), eq(NOW), eq(NOW.plus(Duration.ofHours(24)))))
+        when(repository.claim(
+                        eq("alice"),
+                        eq(KEY),
+                        anyString(),
+                        eq(NOW),
+                        eq(NOW.plus(Duration.ofHours(24)))))
                 .thenReturn(true);
 
-        IdempotentResponse r = service.execute("alice", KEY, new Req("a"), this::action);
+        IdempotentResponse result = service.execute("alice", KEY, new Req("a"), this::action);
 
-        assertThat(r.replayed()).isFalse();
-        assertThat(r.status()).isEqualTo(201);
-        assertThat(r.body()).isEqualTo("{\"id\":\"1\"}");
+        assertThat(result.replayed()).isFalse();
+        assertThat(result.status()).isEqualTo(201);
+        assertThat(result.body()).isEqualTo("{\"id\":\"1\"}");
         assertThat(actionRuns).hasValue(1);
         verify(repository)
                 .complete("alice", KEY, 201, "{\"Location\":\"/x\"}", "{\"id\":\"1\"}", RESOURCE);
@@ -70,15 +80,20 @@ class IdempotencyServiceTest {
         String hash = RequestHasher.hash(new Req("a"));
         when(repository.claim(any(), any(), any(), any(), any())).thenReturn(false);
         when(repository.find("alice", KEY))
-                .thenReturn(Optional.of(new IdempotencyRepository.StoredKey(
-                        hash, 201, "{\"Location\":\"/stored\"}", "{\"id\":\"stored\"}")));
+                .thenReturn(
+                        Optional.of(
+                                new IdempotencyRepository.StoredKey(
+                                        hash,
+                                        201,
+                                        "{\"Location\":\"/stored\"}",
+                                        "{\"id\":\"stored\"}")));
 
-        IdempotentResponse r = service.execute("alice", KEY, new Req("a"), this::action);
+        IdempotentResponse result = service.execute("alice", KEY, new Req("a"), this::action);
 
-        assertThat(r.replayed()).isTrue();
-        assertThat(r.status()).isEqualTo(201);
-        assertThat(r.headers()).containsEntry("Location", "/stored");
-        assertThat(r.body()).isEqualTo("{\"id\":\"stored\"}");
+        assertThat(result.replayed()).isTrue();
+        assertThat(result.status()).isEqualTo(201);
+        assertThat(result.headers()).containsEntry("Location", "/stored");
+        assertThat(result.body()).isEqualTo("{\"id\":\"stored\"}");
         assertThat(actionRuns).hasValue(0);
         verify(repository, never()).complete(any(), any(), anyInt(), any(), any(), any());
     }
@@ -87,8 +102,10 @@ class IdempotencyServiceTest {
     void conflictWithDifferentHashIsKeyReuseAndRunsNothing() {
         when(repository.claim(any(), any(), any(), any(), any())).thenReturn(false);
         when(repository.find("alice", KEY))
-                .thenReturn(Optional.of(new IdempotencyRepository.StoredKey(
-                        RequestHasher.hash(new Req("a")), 201, "{}", "{}")));
+                .thenReturn(
+                        Optional.of(
+                                new IdempotencyRepository.StoredKey(
+                                        RequestHasher.hash(new Req("a")), 201, "{}", "{}")));
 
         assertThatThrownBy(() -> service.execute("alice", KEY, new Req("other"), this::action))
                 .isInstanceOf(IdempotencyKeyReuseException.class);
@@ -100,9 +117,9 @@ class IdempotencyServiceTest {
         when(repository.claim(any(), any(), any(), any(), any())).thenReturn(false, true);
         when(repository.find("alice", KEY)).thenReturn(Optional.empty());
 
-        IdempotentResponse r = service.execute("alice", KEY, new Req("a"), this::action);
+        IdempotentResponse result = service.execute("alice", KEY, new Req("a"), this::action);
 
-        assertThat(r.replayed()).isFalse();
+        assertThat(result.replayed()).isFalse();
         assertThat(actionRuns).hasValue(1);
         verify(repository, org.mockito.Mockito.times(2)).claim(any(), any(), any(), any(), any());
     }
@@ -121,9 +138,14 @@ class IdempotencyServiceTest {
     void actionFailurePropagatesAndStoresNothing() {
         when(repository.claim(any(), any(), any(), any(), any())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.execute("alice", KEY, new Req("a"), () -> {
-                    throw new IllegalStateException("boom");
-                }))
+        assertThatThrownBy(() ->
+                        service.execute(
+                                "alice",
+                                KEY,
+                                new Req("a"),
+                                () -> {
+                                    throw new IllegalStateException("boom");
+                                }))
                 .isInstanceOf(IllegalStateException.class);
         verify(repository, never()).complete(any(), any(), anyInt(), any(), any(), any());
     }

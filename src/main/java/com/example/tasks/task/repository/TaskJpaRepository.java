@@ -14,7 +14,8 @@ import org.springframework.data.repository.query.Param;
 
 interface TaskJpaRepository extends JpaRepository<TaskEntity, UUID> {
 
-    @Query("""
+    @Query(
+            """
             select new com.example.tasks.task.TaskDetailView(
                 t.id, t.title, t.description, t.status, t.dueDate, t.ownerId, o.displayName,
                 t.categoryId, c.name, t.version, t.createdAt, t.updatedAt)
@@ -26,7 +27,8 @@ interface TaskJpaRepository extends JpaRepository<TaskEntity, UUID> {
     Optional<TaskDetailView> findDetail(@Param("id") UUID id, @Param("ownerId") String ownerId);
 
     @Query(
-            value = """
+            value =
+                    """
                     select new com.example.tasks.task.TaskListView(
                         t.id, t.title, t.status, t.dueDate, c.name, t.createdAt)
                     from TaskEntity t
@@ -35,7 +37,8 @@ interface TaskJpaRepository extends JpaRepository<TaskEntity, UUID> {
                       and (:status is null or t.status = :status)
                       and (:categoryId is null or t.categoryId = :categoryId)
                     """,
-            countQuery = """
+            countQuery =
+                    """
                     select count(t) from TaskEntity t
                     where t.ownerId = :ownerId
                       and (:status is null or t.status = :status)

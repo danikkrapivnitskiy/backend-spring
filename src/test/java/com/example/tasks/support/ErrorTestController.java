@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import java.util.UUID;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,7 +20,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.boot.test.context.TestComponent;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Test-only: throws every exception so the advice can be driven without real controllers. */
@@ -38,15 +38,21 @@ public class ErrorTestController {
     @GetMapping("/test/throw/{kind}")
     String throwKind(@PathVariable String kind) {
         switch (kind) {
-            case "task-not-found" -> throw new TaskNotFoundException(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+            case "task-not-found" ->
+                    throw new TaskNotFoundException(
+                            UUID.fromString("00000000-0000-0000-0000-000000000001"));
             case "category-not-found" -> throw new CategoryNotFoundException(42);
             case "invalid-transition" -> throw new InvalidStatusTransitionException("DONE", "TODO");
             case "invalid-due-date" -> throw new InvalidDueDateException();
             case "missing-key" -> throw new MissingIdempotencyKeyException();
             case "key-reuse" -> throw new IdempotencyKeyReuseException();
-            case "in-progress" -> throw new IdempotencyInProgressException(new RuntimeException("wait timed out"));
+            case "in-progress" ->
+                    throw new IdempotencyInProgressException(
+                            new RuntimeException("wait timed out"));
             case "precondition" -> throw new PreconditionFailedException();
-            case "optimistic" -> throw new OptimisticLockingFailureException("jdbc: update task set secret_column=?");
+            case "optimistic" ->
+                    throw new OptimisticLockingFailureException(
+                            "jdbc: update task set secret_column=?");
             default -> throw new IllegalStateException("select * from task -- internal detail");
         }
     }

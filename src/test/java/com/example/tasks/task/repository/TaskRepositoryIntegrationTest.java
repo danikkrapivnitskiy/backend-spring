@@ -20,20 +20,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class TaskRepositoryIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired
-    TaskRepository tasks;
+    @Autowired TaskRepository tasks;
 
-    @Autowired
-    UserRepository users;
+    @Autowired UserRepository users;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
-    @Autowired
-    PlatformTransactionManager txManager;
+    @Autowired PlatformTransactionManager txManager;
 
-    @PersistenceContext
-    EntityManager em;
+    @PersistenceContext EntityManager em;
 
     private TaskDetailView newTask(String owner) {
         users.upsert(owner, "Repo User");
@@ -45,10 +40,13 @@ class TaskRepositoryIntegrationTest extends AbstractIntegrationTest {
         String owner = "repo-" + UUID.randomUUID();
         TaskDetailView created = newTask(owner);
 
-        assertThatThrownBy(() -> tasks.updateStatus(created.id(), owner, TaskStatus.IN_PROGRESS, created.version() + 5))
+        assertThatThrownBy(() ->
+                        tasks.updateStatus(
+                                created.id(), owner, TaskStatus.IN_PROGRESS, created.version() + 5))
                 .isInstanceOf(OptimisticLockingFailureException.class);
 
-        assertThat(tasks.findDetail(created.id(), owner).orElseThrow().status()).isEqualTo(TaskStatus.TODO);
+        assertThat(tasks.findDetail(created.id(), owner).orElseThrow().status())
+                .isEqualTo(TaskStatus.TODO);
     }
 
     @Test
@@ -61,9 +59,10 @@ class TaskRepositoryIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * Deterministic flush race: the entity is loaded in the first transaction, a second transaction commits a
-     * version bump, then the first one flushes. The version check inside the facade passes (it sees the stale
-     * loaded copy), so only the {@code UPDATE ... WHERE version = ?} at flush time can detect the loss.
+     * Deterministic flush race: the entity is loaded in the first transaction, a second transaction
+     * commits a version bump, then the first one flushes. The version check inside the facade
+     * passes (it sees the stale loaded copy), so only the {@code UPDATE ... WHERE version = ?} at
+     * flush time can detect the loss.
      */
     @Test
     void flushRaceAgainstACommittedVersionBumpSurfacesOptimisticLockingFailure() {
@@ -73,13 +72,18 @@ class TaskRepositoryIntegrationTest extends AbstractIntegrationTest {
         TransactionTemplate second = new TransactionTemplate(txManager);
         second.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
-        assertThatThrownBy(() -> first.executeWithoutResult(tx -> {
-                    // Pin version 0 in the first transaction's persistence context
-                    assertThat(em.find(TaskEntity.class, created.id()).getVersion()).isEqualTo(created.version());
-                    second.executeWithoutResult(inner ->
-                            jdbc.update("UPDATE task SET version = version + 1 WHERE id = ?", created.id()));
-                    tasks.updateStatus(created.id(), owner, TaskStatus.IN_PROGRESS, created.version());
-                }))
+        assertThatThrownBy(() ->
+                        first.executeWithoutResult(tx -> {
+                            // Pin version 0 in the first transaction's persistence context
+                            assertThat(em.find(TaskEntity.class, created.id()).getVersion())
+                                    .isEqualTo(created.version());
+                            second.executeWithoutResult(inner ->
+                                    jdbc.update(
+                                            "UPDATE task SET version = version + 1 WHERE id = ?",
+                                            created.id()));
+                            tasks.updateStatus(
+                                    created.id(), owner, TaskStatus.IN_PROGRESS, created.version());
+                        }))
                 .isInstanceOf(OptimisticLockingFailureException.class);
 
         // The loser changed nothing; the winner's bump is the only effect

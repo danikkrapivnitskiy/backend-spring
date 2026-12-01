@@ -9,7 +9,10 @@ public record OwnerContext(String ownerId, String displayName) {
 
     public static OwnerContext from(Jwt jwt) {
         String sub = jwt.getSubject();
-        return new OwnerContext(sub, firstNonBlank(stringClaim(jwt, "name"), stringClaim(jwt, "preferred_username"), sub));
+        return new OwnerContext(
+                sub,
+                firstNonBlank(
+                        stringClaim(jwt, "name"), stringClaim(jwt, "preferred_username"), sub));
     }
 
     // Claims are attacker-shaped JSON: a non-string value must not throw, just be ignored
@@ -19,7 +22,8 @@ public record OwnerContext(String ownerId, String displayName) {
 
     private static String firstNonBlank(String... candidates) {
         for (String candidate : candidates) {
-            // NUL cannot be stored in a PostgreSQL text column; a name with one is treated as absent
+            // NUL cannot be stored in a PostgreSQL text column; a name with one is treated as
+            // absent
             if (candidate != null && !candidate.isBlank() && candidate.indexOf('\u0000') < 0) {
                 return candidate;
             }

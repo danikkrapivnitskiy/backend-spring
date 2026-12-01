@@ -20,7 +20,9 @@ public class CategoryController {
     }
 
     @GetMapping
-    @Operation(summary = "List categories", description = "Read-only; ids are used as `categoryId` of a task.")
+    @Operation(
+            summary = "List categories",
+            description = "Read-only; ids are used as `categoryId` of a task.")
     List<CategoryResponse> list() {
         return categories.list().stream().map(CategoryResponse::from).toList();
     }

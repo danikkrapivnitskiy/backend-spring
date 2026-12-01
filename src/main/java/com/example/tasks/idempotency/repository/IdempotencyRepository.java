@@ -22,19 +22,21 @@ public class IdempotencyRepository {
     }
 
     /**
-     * Claims the key: inserts the row, or takes over a row whose TTL has passed. Returns false when a live row
-     * exists. On a conflict with an uncommitted row this blocks until that transaction commits (the live row
-     * then fails the WHERE, nothing is returned, false) or rolls back (the insert succeeds, true).
-     * RETURNING yields a row only when this statement inserted or updated, so it tells "I own the claim" apart
-     * from "conflict with a live row".
-     * The response columns are NOT NULL in V1, so a placeholder status is written and {@link #complete} fills it in
-     * before commit; the placeholder is never visible to other transactions.
+     * Claims the key: inserts the row, or takes over a row whose TTL has passed. Returns false when
+     * a live row exists. On a conflict with an uncommitted row this blocks until that transaction
+     * commits (the live row then fails the WHERE, nothing is returned, false) or rolls back (the
+     * insert succeeds, true). RETURNING yields a row only when this statement inserted or updated,
+     * so it tells "I own the claim" apart from "conflict with a live row". The response columns are
+     * NOT NULL in V1, so a placeholder status is written and {@link #complete} fills it in before
+     * commit; the placeholder is never visible to other transactions.
      *
      * @throws IdempotencyInProgressException when the wait exceeds the JDBC query timeout
      */
-    public boolean claim(String userId, UUID key, String requestHash, Instant now, Instant expiresAt) {
+    public boolean claim(
+            String userId, UUID key, String requestHash, Instant now, Instant expiresAt) {
         try {
-            return !jdbc.sql("""
+            return !jdbc.sql(
+                            """
                             INSERT INTO idempotency_key (user_id, key, request_hash, response_status, created_at, expires_at)
                             VALUES (:userId, :key, :hash, 0, :now, :expiresAt)
                             ON CONFLICT (user_id, key) DO UPDATE SET
@@ -57,13 +59,16 @@ public class IdempotencyRepository {
                     .list()
                     .isEmpty();
         } catch (QueryTimeoutException ex) {
-            // Only this statement waits on another transaction; list-query timeouts are not mapped here
+            // Only this statement waits on another transaction; list-query timeouts are not mapped
+            // here
             throw new IdempotencyInProgressException(ex);
         }
     }
 
-    public void complete(String userId, UUID key, int status, String headersJson, String body, UUID resourceId) {
-        jdbc.sql("""
+    public void complete(
+            String userId, UUID key, int status, String headersJson, String body, UUID resourceId) {
+        jdbc.sql(
+                        """
                         UPDATE idempotency_key
                         SET response_status = :status, response_headers = :headers, response_body = :body,
                             resource_id = :resourceId
@@ -79,17 +84,19 @@ public class IdempotencyRepository {
     }
 
     public Optional<StoredKey> find(String userId, UUID key) {
-        return jdbc.sql("""
+        return jdbc.sql(
+                        """
                         SELECT request_hash, response_status, response_headers, response_body
                         FROM idempotency_key WHERE user_id = :userId AND key = :key
                         """)
                 .param("userId", userId)
                 .param("key", key)
-                .query((resultSet, rowNumber) -> new StoredKey(
-                        resultSet.getString("request_hash"),
-                        resultSet.getInt("response_status"),
-                        resultSet.getString("response_headers"),
-                        resultSet.getString("response_body")))
+                .query((resultSet, rowNumber) ->
+                        new StoredKey(
+                                resultSet.getString("request_hash"),
+                                resultSet.getInt("response_status"),
+                                resultSet.getString("response_headers"),
+                                resultSet.getString("response_body")))
                 .optional();
     }
 

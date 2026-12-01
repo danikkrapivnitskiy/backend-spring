@@ -12,8 +12,7 @@ import org.hibernate.annotations.Immutable;
 @Table(name = "app_user")
 class OwnerRef {
 
-    @Id
-    private String id;
+    @Id private String id;
 
     @Column(name = "display_name")
     private String displayName;

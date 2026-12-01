@@ -18,8 +18,9 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 401/403 as the same problem+json shape the {@code GlobalExceptionHandler} produces. Written by hand
- * because security filters run before MVC, so {@code @RestControllerAdvice} never sees these errors.
+ * 401/403 as the same problem+json shape the {@code GlobalExceptionHandler} produces. Written by
+ * hand because security filters run before MVC, so {@code @RestControllerAdvice} never sees these
+ * errors.
  */
 class SecurityProblemHandler implements AuthenticationEntryPoint, AccessDeniedHandler {
 
@@ -32,15 +33,21 @@ class SecurityProblemHandler implements AuthenticationEntryPoint, AccessDeniedHa
     }
 
     @Override
-    public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
+    public void commence(
+            HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException {
         // Never echo the decoder message (it names claims and algorithms)
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
-        write(response, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required or the token is invalid");
+        write(
+                response,
+                HttpStatus.UNAUTHORIZED,
+                "UNAUTHORIZED",
+                "Authentication is required or the token is invalid");
     }
 
     @Override
-    public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
+    public void handle(
+            HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)
             throws IOException {
         write(response, HttpStatus.FORBIDDEN, "FORBIDDEN", "Access is denied");
     }

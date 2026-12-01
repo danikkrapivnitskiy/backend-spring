@@ -28,7 +28,9 @@ docker compose up -d postgres
 
 ## Tests
 
-`./mvnw verify` (Docker must be running; integration tests use Testcontainers). JaCoCo gate: at least 80% line coverage on `task.service` and `exception`. Optional Allure report: `./mvnw allure:serve` after `verify` (needs network on first use).
+`./mvnw verify` (Docker must be running; integration tests use Testcontainers). JaCoCo gate: at least 80% line coverage on `task.service` and `exception`. Optional Allure report: `./mvnw allure:serve` after `verify` (needs network on first use). `verify` also runs a Checkstyle naming check (no one-letter identifiers).
+
+`./mvnw spotless:apply` formats the code (the build fails on unformatted code).
 
 ## Configuration
 

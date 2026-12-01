@@ -46,8 +46,7 @@ class TaskEntity {
     @Column(name = "due_date")
     private Instant dueDate;
 
-    @Version
-    private long version;
+    @Version private long version;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -59,7 +58,13 @@ class TaskEntity {
 
     protected TaskEntity() {}
 
-    TaskEntity(String ownerId, Long categoryId, String title, String description, TaskStatus status, Instant dueDate) {
+    TaskEntity(
+            String ownerId,
+            Long categoryId,
+            String title,
+            String description,
+            TaskStatus status,
+            Instant dueDate) {
         this.ownerId = ownerId;
         this.categoryId = categoryId;
         this.title = title;

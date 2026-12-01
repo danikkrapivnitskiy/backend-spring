@@ -43,42 +43,53 @@ import tools.jackson.databind.json.JsonMapper;
 @AutoConfigureMockMvc
 class TaskApiIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
-    @Autowired
-    JsonMapper json;
+    @Autowired JsonMapper json;
 
-    @Autowired
-    EntityManagerFactory emf;
+    @Autowired EntityManagerFactory emf;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
     private static String newUser() {
         return "user-" + UUID.randomUUID();
     }
 
-    private JsonNode body(MvcResult r) throws Exception {
-        return json.readTree(r.getResponse().getContentAsString());
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
     }
 
     private JsonNode createTask(String sub, String payload) throws Exception {
-        MvcResult r = mvc.perform(as(sub, postTask()).contentType(MediaType.APPLICATION_JSON).content(payload))
-                .andExpect(status().isCreated())
-                .andReturn();
-        return body(r);
+        MvcResult result =
+                mvc.perform(
+                                as(sub, postTask())
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(payload))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        return body(result);
     }
 
-    private JsonNode createTask(String sub, String title, String dueDate, Integer categoryId) throws Exception {
+    private JsonNode createTask(String sub, String title, String dueDate, Integer categoryId)
+            throws Exception {
         String due = dueDate == null ? "null" : "\"" + dueDate + "\"";
-        return createTask(sub, "{\"title\":\"" + title + "\",\"dueDate\":" + due + ",\"categoryId\":" + categoryId + "}");
+        return createTask(
+                sub,
+                "{\"title\":\""
+                        + title
+                        + "\",\"dueDate\":"
+                        + due
+                        + ",\"categoryId\":"
+                        + categoryId
+                        + "}");
     }
 
-    private MvcResult patchStatus(String sub, String id, String status, String ifMatch) throws Exception {
-        MockHttpServletRequestBuilder req = as(sub, patch("/api/v1/tasks/" + id + "/status"))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"status\":\"" + status + "\"}");
+    private MvcResult patchStatus(String sub, String id, String status, String ifMatch)
+            throws Exception {
+        MockHttpServletRequestBuilder req =
+                as(sub, patch("/api/v1/tasks/" + id + "/status"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"" + status + "\"}");
         if (ifMatch != null) {
             req.header(HttpHeaders.IF_MATCH, ifMatch);
         }
@@ -90,42 +101,57 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
     @Test
     void createUpsertsUserAndReturnsLocationEtagAndOwnerName() throws Exception {
         String sub = newUser();
-        String token = TestTokens.signedWithTestKey(TestTokens.claims(sub, java.time.Duration.ofHours(1))
-                .claim("name", "Alice A.")
-                .build());
+        String token =
+                TestTokens.signedWithTestKey(
+                        TestTokens.claims(sub, java.time.Duration.ofHours(1))
+                                .claim("name", "Alice A.")
+                                .build());
 
-        MvcResult r = mvc.perform(postTask()
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"Write docs\",\"categoryId\":1}"))
-                .andExpect(status().isCreated())
-                .andExpect(header().string(HttpHeaders.ETAG, "\"0\""))
-                .andExpect(jsonPath("$.status").value("TODO"))
-                .andExpect(jsonPath("$.ownerId").value(sub))
-                .andExpect(jsonPath("$.ownerName").value("Alice A."))
-                .andExpect(jsonPath("$.categoryName").value("Work"))
-                .andReturn();
+        MvcResult result =
+                mvc.perform(
+                                postTask()
+                                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"title\":\"Write docs\",\"categoryId\":1}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(header().string(HttpHeaders.ETAG, "\"0\""))
+                        .andExpect(jsonPath("$.status").value("TODO"))
+                        .andExpect(jsonPath("$.ownerId").value(sub))
+                        .andExpect(jsonPath("$.ownerName").value("Alice A."))
+                        .andExpect(jsonPath("$.categoryName").value("Work"))
+                        .andReturn();
 
-        String id = body(r).get("id").asString();
-        assertThat(r.getResponse().getHeader(HttpHeaders.LOCATION)).isEqualTo("/api/v1/tasks/" + id);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM app_user WHERE id = ?", Integer.class, sub)).isEqualTo(1);
+        String id = body(result).get("id").asString();
+        assertThat(result.getResponse().getHeader(HttpHeaders.LOCATION))
+                .isEqualTo("/api/v1/tasks/" + id);
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM app_user WHERE id = ?", Integer.class, sub))
+                .isEqualTo(1);
     }
 
     @Test
     void secondRequestRefreshesDisplayNameWithoutDuplicatingTheUser() throws Exception {
         String sub = newUser();
         for (String name : List.of("Old Name", "New Name")) {
-            String token = TestTokens.signedWithTestKey(TestTokens.claims(sub, java.time.Duration.ofHours(1))
-                    .claim("name", name)
-                    .build());
-            mvc.perform(postTask()
-                            .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"title\":\"t\"}"))
+            String token =
+                    TestTokens.signedWithTestKey(
+                            TestTokens.claims(sub, java.time.Duration.ofHours(1))
+                                    .claim("name", name)
+                                    .build());
+            mvc.perform(
+                            postTask()
+                                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content("{\"title\":\"t\"}"))
                     .andExpect(status().isCreated());
         }
 
-        assertThat(jdbc.queryForList("SELECT display_name FROM app_user WHERE id = ?", String.class, sub))
+        assertThat(
+                        jdbc.queryForList(
+                                "SELECT display_name FROM app_user WHERE id = ?",
+                                String.class,
+                                sub))
                 .containsExactly("New Name");
     }
 
@@ -133,36 +159,49 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
     void pastDueDateIs400AndUnknownCategoryIs404AndNothingIsStored() throws Exception {
         String sub = newUser();
 
-        mvc.perform(as(sub, postTask())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\",\"dueDate\":\"2000-01-01T00:00:00Z\"}"))
+        mvc.perform(
+                        as(sub, postTask())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"t\",\"dueDate\":\"2000-01-01T00:00:00Z\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"));
-        mvc.perform(as(sub, postTask())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\",\"categoryId\":999}"))
+        mvc.perform(
+                        as(sub, postTask())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"title\":\"t\",\"categoryId\":999}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub))
+                .isZero();
     }
 
     @Test
     void absurdDueDateIs400NotAServerError() throws Exception {
         String sub = newUser();
 
-        mvc.perform(as(sub, postTask())
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"title\":\"t\",\"dueDate\":\"+999999999-12-31T23:59:59Z\"}"))
+        mvc.perform(
+                        as(sub, postTask())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"title\":\"t\",\"dueDate\":\"+999999999-12-31T23:59:59Z\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_DUE_DATE"));
 
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub)).isZero();
+        assertThat(
+                        jdbc.queryForObject(
+                                "SELECT count(*) FROM task WHERE owner_id = ?", Integer.class, sub))
+                .isZero();
     }
 
     @Test
     void pageWhoseOffsetOverflowsIs400InvalidPageRequest() throws Exception {
-        mvc.perform(as(newUser(), get("/api/v1/tasks")).param("page", "2147483647").param("size", "100"))
+        mvc.perform(
+                        as(newUser(), get("/api/v1/tasks"))
+                                .param("page", "2147483647")
+                                .param("size", "100"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
                 .andExpect(jsonPath("$.errors[0].field").value("page"));
@@ -197,8 +236,8 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         // Full page (size < rows): page query + count query. Page 1 of 3 rows vs 2 pages of 12 rows
         for (int rows : List.of(3, 12)) {
             String sub = newUser();
-            for (int i = 0; i < rows; i++) {
-                createTask(sub, "t" + i, null, 1 + i % 5);
+            for (int index = 0; index < rows; index++) {
+                createTask(sub, "t" + index, null, 1 + index % 5);
             }
             stats.clear();
             mvc.perform(as(sub, get("/api/v1/tasks?size=2")))
@@ -209,8 +248,8 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         }
         // Short single page: Spring Data skips the count query, still no per-row statements
         String sub = newUser();
-        for (int i = 0; i < 12; i++) {
-            createTask(sub, "t" + i, null, 1 + i % 5);
+        for (int index = 0; index < 12; index++) {
+            createTask(sub, "t" + index, null, 1 + index % 5);
         }
         stats.clear();
         mvc.perform(as(sub, get("/api/v1/tasks?size=50"))).andExpect(status().isOk());
@@ -230,7 +269,8 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         mvc.perform(as(bob, get("/api/v1/tasks/" + id)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
-        assertThat(patchStatus(bob, id, "IN_PROGRESS", null).getResponse().getStatus()).isEqualTo(404);
+        assertThat(patchStatus(bob, id, "IN_PROGRESS", null).getResponse().getStatus())
+                .isEqualTo(404);
         mvc.perform(as(bob, delete("/api/v1/tasks/" + id))).andExpect(status().isNotFound());
         mvc.perform(as(bob, get("/api/v1/tasks")))
                 .andExpect(status().isOk())
@@ -250,20 +290,25 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         String sub = newUser();
         String id = createTask(sub, "t", null, null).get("id").asString();
 
-        MvcResult first = mvc.perform(as(sub, get("/api/v1/tasks/" + id)))
-                .andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-cache"))
-                .andReturn();
+        MvcResult first =
+                mvc.perform(as(sub, get("/api/v1/tasks/" + id)))
+                        .andExpect(status().isOk())
+                        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-cache"))
+                        .andReturn();
         String etag = first.getResponse().getHeader(HttpHeaders.ETAG);
         assertThat(etag).isEqualTo("\"0\"");
 
-        MvcResult notModified = mvc.perform(as(sub, get("/api/v1/tasks/" + id)).header(HttpHeaders.IF_NONE_MATCH, etag))
-                .andExpect(status().isNotModified())
-                .andReturn();
+        MvcResult notModified =
+                mvc.perform(
+                                as(sub, get("/api/v1/tasks/" + id))
+                                        .header(HttpHeaders.IF_NONE_MATCH, etag))
+                        .andExpect(status().isNotModified())
+                        .andReturn();
         assertThat(notModified.getResponse().getContentAsString()).isEmpty();
         assertThat(notModified.getResponse().getHeader(HttpHeaders.ETAG)).isEqualTo(etag);
 
-        assertThat(patchStatus(sub, id, "IN_PROGRESS", etag).getResponse().getStatus()).isEqualTo(200);
+        assertThat(patchStatus(sub, id, "IN_PROGRESS", etag).getResponse().getStatus())
+                .isEqualTo(200);
 
         mvc.perform(as(sub, get("/api/v1/tasks/" + id)).header(HttpHeaders.IF_NONE_MATCH, etag))
                 .andExpect(status().isOk())
@@ -278,7 +323,8 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         String sub = newUser();
         String id = createTask(sub, "t", null, null).get("id").asString();
 
-        assertThat(patchStatus(sub, id, "IN_PROGRESS", "\"0\"").getResponse().getStatus()).isEqualTo(200);
+        assertThat(patchStatus(sub, id, "IN_PROGRESS", "\"0\"").getResponse().getStatus())
+                .isEqualTo(200);
 
         MvcResult stale = patchStatus(sub, id, "DONE", "\"0\"");
         assertThat(stale.getResponse().getStatus()).isEqualTo(412);
@@ -290,9 +336,12 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(body(invalid).get("code").asString()).isEqualTo("INVALID_STATUS_TRANSITION");
     }
 
-    // Proves only the end state (one winner, version 1): threads may still run one after another, in which case
-    // the losers get 412 from the If-Match check. A lost race after that check is proven deterministically in
-    // TaskServiceLostRaceIntegrationTest (If-Match -> 412, no If-Match -> 409). All clients here send If-Match,
+    // Proves only the end state (one winner, version 1): threads may still run one after another,
+    // in which case
+    // the losers get 412 from the If-Match check. A lost race after that check is proven
+    // deterministically in
+    // TaskServiceLostRaceIntegrationTest (If-Match -> 412, no If-Match -> 409). All clients here
+    // send If-Match,
     // so 409 is not expected.
     @Test
     void concurrentPatchesWithTheSameIfMatchYieldExactlyOneSuccess() throws Exception {
@@ -304,23 +353,28 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
         CountDownLatch go = new CountDownLatch(1);
         try {
             List<Future<Integer>> futures = new ArrayList<>();
-            for (int i = 0; i < threads; i++) {
-                Callable<Integer> call = () -> {
-                    ready.countDown();
-                    go.await();
-                    return patchStatus(sub, id, "IN_PROGRESS", "\"0\"").getResponse().getStatus();
-                };
+            for (int index = 0; index < threads; index++) {
+                Callable<Integer> call =
+                        () -> {
+                            ready.countDown();
+                            go.await();
+                            return patchStatus(sub, id, "IN_PROGRESS", "\"0\"")
+                                    .getResponse()
+                                    .getStatus();
+                        };
                 futures.add(pool.submit(call));
             }
             ready.await();
             go.countDown();
             List<Integer> statuses = new ArrayList<>();
-            for (Future<Integer> f : futures) {
-                statuses.add(f.get());
+            for (Future<Integer> future : futures) {
+                statuses.add(future.get());
             }
 
-            assertThat(statuses).filteredOn(s -> s == 200).hasSize(1);
-            assertThat(statuses).filteredOn(s -> s != 200).allMatch(s -> s == 412);
+            assertThat(statuses).filteredOn(status -> status == 200).hasSize(1);
+            assertThat(statuses)
+                    .filteredOn(status -> status != 200)
+                    .allMatch(status -> status == 412);
         } finally {
             pool.shutdownNow();
         }
@@ -346,8 +400,8 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
     @Test
     void listDefaultsToTwentyNewestFirstWithPageMetadata() throws Exception {
         String sub = newUser();
-        for (int i = 1; i <= 22; i++) {
-            createTask(sub, "task-" + i, null, null);
+        for (int index = 1; index <= 22; index++) {
+            createTask(sub, "task-" + index, null, null);
         }
 
         mvc.perform(as(sub, get("/api/v1/tasks")))
@@ -423,22 +477,26 @@ class TaskApiIntegrationTest extends AbstractIntegrationTest {
     @Test
     void tiesOnTheSortKeyAreBrokenByIdDescendingSoPagesDoNotOverlap() throws Exception {
         String sub = newUser();
-        for (int i = 0; i < 5; i++) {
-            createTask(sub, "same-due-" + i, "2099-01-01T00:00:00Z", null);
+        for (int index = 0; index < 5; index++) {
+            createTask(sub, "same-due-" + index, "2099-01-01T00:00:00Z", null);
         }
 
         List<String> seen = new ArrayList<>();
         for (int page = 0; page < 5; page++) {
-            JsonNode items = body(mvc.perform(as(sub, get("/api/v1/tasks"))
-                            .param("sort", "dueDate,asc")
-                            .param("size", "1")
-                            .param("page", String.valueOf(page)))
-                    .andReturn())
-                    .get("items");
+            JsonNode items =
+                    body(mvc.perform(
+                                            as(sub, get("/api/v1/tasks"))
+                                                    .param("sort", "dueDate,asc")
+                                                    .param("size", "1")
+                                                    .param("page", String.valueOf(page)))
+                                    .andReturn())
+                            .get("items");
             seen.add(items.get(0).get("id").asString());
         }
 
-        assertThat(seen).doesNotHaveDuplicates().isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        assertThat(seen)
+                .doesNotHaveDuplicates()
+                .isSortedAccordingTo(java.util.Comparator.reverseOrder());
     }
 
     // ---- categories ----

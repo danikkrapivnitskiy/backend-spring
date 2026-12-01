@@ -22,7 +22,17 @@ public record TaskResponse(
 
     static TaskResponse from(TaskDetailView view) {
         return new TaskResponse(
-                view.id(), view.title(), view.description(), view.status(), view.dueDate(), view.ownerId(), view.ownerName(),
-                view.categoryId(), view.categoryName(), view.version(), view.createdAt(), view.updatedAt());
+                view.id(),
+                view.title(),
+                view.description(),
+                view.status(),
+                view.dueDate(),
+                view.ownerId(),
+                view.ownerName(),
+                view.categoryId(),
+                view.categoryName(),
+                view.version(),
+                view.createdAt(),
+                view.updatedAt());
     }
 }

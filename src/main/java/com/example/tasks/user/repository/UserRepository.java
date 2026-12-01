@@ -14,7 +14,8 @@ public class UserRepository {
 
     /** Atomic insert-or-refresh; safe when two first requests of the same user race. */
     public void upsert(String id, String displayName) {
-        jdbc.sql("""
+        jdbc.sql(
+                        """
                         INSERT INTO app_user (id, display_name, created_at, updated_at)
                         VALUES (:id, :name, now(), now())
                         ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, updated_at = now()

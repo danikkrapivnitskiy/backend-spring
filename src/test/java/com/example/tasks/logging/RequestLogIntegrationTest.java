@@ -20,19 +20,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-/** Real container: covers ordering relative to CorrelationIdFilter/security and the ERROR dispatch. */
+/**
+ * Real container: covers ordering relative to CorrelationIdFilter/security and the ERROR dispatch.
+ */
 @Epic("Task service")
 @Feature("Observability")
 @Story("Request log")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class RequestLogIntegrationTest extends AbstractIntegrationTest {
 
-    @LocalServerPort
-    int port;
+    @LocalServerPort int port;
 
     private HttpResponse<String> get(String path, String bearer) throws Exception {
-        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("X-Correlation-Id", "it-corr-12345");
+        HttpRequest.Builder req =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                        .header("X-Correlation-Id", "it-corr-12345");
         if (bearer != null) {
             req.header("Authorization", "Bearer " + bearer);
         }
@@ -40,7 +42,9 @@ class RequestLogIntegrationTest extends AbstractIntegrationTest {
     }
 
     private static List<String> lines(LogCapture logs) {
-        return logs.events(RequestLogFilter.class).stream().map(ILoggingEvent::getFormattedMessage).toList();
+        return logs.events(RequestLogFilter.class).stream()
+                .map(ILoggingEvent::getFormattedMessage)
+                .toList();
     }
 
     @Test
@@ -49,16 +53,23 @@ class RequestLogIntegrationTest extends AbstractIntegrationTest {
         try (LogCapture logs = LogCapture.root()) {
             assertThat(get("/api/v1/categories?secret=Q1", token).statusCode()).isEqualTo(200);
 
-            await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
-            assertThat(lines(logs)).first().asString()
+            await().atMost(Duration.ofSeconds(3))
+                    .untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
+            assertThat(lines(logs))
+                    .first()
+                    .asString()
                     .matches("GET /api/v1/categories -> 200 in \\d+ ms sub=alice");
             assertThat(logs.events(RequestLogFilter.class).getFirst().getMDCPropertyMap())
                     .containsEntry("correlationId", "it-corr-12345");
-            // Nothing logged anywhere during the request may contain the JWT, header name or query value
-            assertThat(logs.events()).allSatisfy(e -> {
-                assertThat(e.getFormattedMessage()).doesNotContain(token, "Bearer", "Authorization", "Q1");
-                assertThat(e.getMDCPropertyMap().values()).noneMatch(v -> v.contains(token));
-            });
+            // Nothing logged anywhere during the request may contain the JWT, header name or query
+            // value
+            assertThat(logs.events())
+                    .allSatisfy(event -> {
+                        assertThat(event.getFormattedMessage())
+                                .doesNotContain(token, "Bearer", "Authorization", "Q1");
+                        assertThat(event.getMDCPropertyMap().values())
+                                .noneMatch(value -> value.contains(token));
+                    });
         }
     }
 
@@ -67,11 +78,16 @@ class RequestLogIntegrationTest extends AbstractIntegrationTest {
         try (LogCapture logs = LogCapture.root()) {
             assertThat(get("/api/v1/categories", "forged.jwt.value").statusCode()).isEqualTo(401);
 
-            await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
-            assertThat(lines(logs)).first().asString().matches("GET /api/v1/categories -> 401 in \\d+ ms sub=-");
+            await().atMost(Duration.ofSeconds(3))
+                    .untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
+            assertThat(lines(logs))
+                    .first()
+                    .asString()
+                    .matches("GET /api/v1/categories -> 401 in \\d+ ms sub=-");
             assertThat(logs.events(RequestLogFilter.class).getFirst().getMDCPropertyMap())
                     .containsEntry("correlationId", "it-corr-12345");
-            assertThat(logs.events()).noneMatch(e -> e.getFormattedMessage().contains("forged.jwt.value"));
+            assertThat(logs.events())
+                    .noneMatch(event -> event.getFormattedMessage().contains("forged.jwt.value"));
         }
     }
 
@@ -81,10 +97,16 @@ class RequestLogIntegrationTest extends AbstractIntegrationTest {
         try (LogCapture logs = LogCapture.root()) {
             assertThat(get("/tasks;x=1", "not-a-valid-token").statusCode()).isEqualTo(401);
 
-            // The line is written after the container finished the ERROR dispatch, possibly after the client returned
-            await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
+            // The line is written after the container finished the ERROR dispatch, possibly after
+            // the client returned
+            await().atMost(Duration.ofSeconds(3))
+                    .untilAsserted(() -> assertThat(lines(logs)).hasSize(1));
             Thread.sleep(300);
-            assertThat(lines(logs)).hasSize(1).first().asString().matches("GET /tasks;x=1 -> 401 in \\d+ ms sub=-");
+            assertThat(lines(logs))
+                    .hasSize(1)
+                    .first()
+                    .asString()
+                    .matches("GET /tasks;x=1 -> 401 in \\d+ ms sub=-");
         }
     }
 }

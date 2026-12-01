@@ -28,7 +28,8 @@ public record AppProperties(
         }
     }
 
-    public record Idempotency(@NotNull Duration ttl, @NotNull Boolean cleanupEnabled, @NotBlank String cleanupCron) {}
+    public record Idempotency(
+            @NotNull Duration ttl, @NotNull Boolean cleanupEnabled, @NotBlank String cleanupCron) {}
 
     public record Observability(@Min(1) int slowSqlMs, @NotBlank String correlationHeader) {}
 

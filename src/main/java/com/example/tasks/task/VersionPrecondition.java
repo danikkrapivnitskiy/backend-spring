@@ -1,8 +1,9 @@
 package com.example.tasks.task;
 
 /**
- * Outcome of reading an {@code If-Match} header, decided at the HTTP edge; the version comparison itself
- * happens in the service. {@code Unmatchable} covers weak tags, lists and garbage: they never match.
+ * Outcome of reading an {@code If-Match} header, decided at the HTTP edge; the version comparison
+ * itself happens in the service. {@code Unmatchable} covers weak tags, lists and garbage: they
+ * never match.
  */
 public sealed interface VersionPrecondition {
 

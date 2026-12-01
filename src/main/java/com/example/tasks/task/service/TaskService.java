@@ -33,8 +33,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
     /**
-     * How far ahead a due date may lie. A far-future instant (e.g. year +999999999) overflows PostgreSQL
-     * timestamptz and would surface as a 500; 100 years is far beyond any real task and well inside the range.
+     * How far ahead a due date may lie. A far-future instant (e.g. year +999999999) overflows
+     * PostgreSQL timestamptz and would surface as a 500; 100 years is far beyond any real task and
+     * well inside the range.
      */
     static final int MAX_DUE_DATE_YEARS_AHEAD = 100;
 
@@ -64,28 +65,43 @@ public class TaskService {
             if (!cmd.dueDate().isAfter(now)) {
                 throw new InvalidDueDateException();
             }
-            Instant latest = now.atZone(ZoneOffset.UTC).plusYears(MAX_DUE_DATE_YEARS_AHEAD).toInstant();
+            Instant latest =
+                    now.atZone(ZoneOffset.UTC).plusYears(MAX_DUE_DATE_YEARS_AHEAD).toInstant();
             if (cmd.dueDate().isAfter(latest)) {
                 throw new InvalidDueDateException(
-                        "dueDate must be at most " + MAX_DUE_DATE_YEARS_AHEAD + " years in the future");
+                        "dueDate must be at most "
+                                + MAX_DUE_DATE_YEARS_AHEAD
+                                + " years in the future");
             }
         }
         if (cmd.categoryId() != null && !categories.exists(cmd.categoryId())) {
             throw new CategoryNotFoundException(cmd.categoryId());
         }
         users.upsert(owner.ownerId(), owner.displayName());
-        return tasks.create(new NewTask(
-                owner.ownerId(), cmd.title(), cmd.description(), TaskStatus.TODO, cmd.dueDate(), cmd.categoryId()));
+        return tasks.create(
+                new NewTask(
+                        owner.ownerId(),
+                        cmd.title(),
+                        cmd.description(),
+                        TaskStatus.TODO,
+                        cmd.dueDate(),
+                        cmd.categoryId()));
     }
 
     @Transactional(readOnly = true)
     public TaskDetailView get(OwnerContext owner, UUID id) {
-        return tasks.findDetail(id, owner.ownerId()).orElseThrow(() -> new TaskNotFoundException(id));
+        return tasks.findDetail(id, owner.ownerId())
+                .orElseThrow(() -> new TaskNotFoundException(id));
     }
 
     @Transactional(readOnly = true)
     public PageResponse<TaskListView> list(
-            OwnerContext owner, TaskStatus status, Long categoryId, Integer page, Integer size, String sort) {
+            OwnerContext owner,
+            TaskStatus status,
+            Long categoryId,
+            Integer page,
+            Integer size,
+            String sort) {
         int pageNumber = page == null ? 0 : page;
         if (pageNumber < 0) {
             throw new InvalidPageRequestException("page", "page must be >= 0");
@@ -97,32 +113,53 @@ public class TaskService {
         }
         // Hibernate's setFirstResult takes an int; beyond it the query would fail as a 500
         if ((long) pageNumber * pageSize > Integer.MAX_VALUE) {
-            throw new InvalidPageRequestException("page", "page is too large for the requested size");
+            throw new InvalidPageRequestException(
+                    "page", "page is too large for the requested size");
         }
         return parseSort(sort, owner, status, categoryId, pageNumber, pageSize);
     }
 
     private PageResponse<TaskListView> parseSort(
-            String sort, OwnerContext owner, TaskStatus status, Long categoryId, int page, int size) {
-        String[] parts = sort == null || sort.isBlank() ? new String[] {"createdAt", "desc"} : sort.split(",", -1);
+            String sort,
+            OwnerContext owner,
+            TaskStatus status,
+            Long categoryId,
+            int page,
+            int size) {
+        String[] parts =
+                sort == null || sort.isBlank()
+                        ? new String[] {"createdAt", "desc"}
+                        : sort.split(",", -1);
         if (parts.length > 2) {
-            throw new InvalidPageRequestException("sort", "sort must be '<field>' or '<field>,<asc|desc>'");
+            throw new InvalidPageRequestException(
+                    "sort", "sort must be '<field>' or '<field>,<asc|desc>'");
         }
-        TaskSortField field = TaskSortField.byApiName(parts[0].strip())
-                .orElseThrow(() ->
-                        new InvalidPageRequestException("sort", "sort field must be one of: createdAt, dueDate"));
+        TaskSortField field =
+                TaskSortField.byApiName(parts[0].strip())
+                        .orElseThrow(() ->
+                                new InvalidPageRequestException(
+                                        "sort", "sort field must be one of: createdAt, dueDate"));
         String direction = parts.length == 2 ? parts[1].strip().toLowerCase(Locale.ROOT) : "asc";
         if (!direction.equals("asc") && !direction.equals("desc")) {
             throw new InvalidPageRequestException("sort", "sort direction must be asc or desc");
         }
         return tasks.findPage(
-                new TaskListQuery(owner.ownerId(), status, categoryId, page, size, field, direction.equals("asc")));
+                new TaskListQuery(
+                        owner.ownerId(),
+                        status,
+                        categoryId,
+                        page,
+                        size,
+                        field,
+                        direction.equals("asc")));
     }
 
     @Transactional
-    public TaskDetailView updateStatus(OwnerContext owner, UUID id, TaskStatus target, VersionPrecondition ifMatch) {
+    public TaskDetailView updateStatus(
+            OwnerContext owner, UUID id, TaskStatus target, VersionPrecondition ifMatch) {
         TaskDetailView current =
-                tasks.findDetail(id, owner.ownerId()).orElseThrow(() -> new TaskNotFoundException(id));
+                tasks.findDetail(id, owner.ownerId())
+                        .orElseThrow(() -> new TaskNotFoundException(id));
         if (!ifMatch.isSatisfiedBy(current.version())) {
             throw new PreconditionFailedException();
         }

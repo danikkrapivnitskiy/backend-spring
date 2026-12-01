@@ -28,7 +28,16 @@ class ETagsTest {
         assertThat(ETags.ifMatch(null)).isEqualTo(new VersionPrecondition.Any());
         assertThat(ETags.ifMatch("*")).isEqualTo(new VersionPrecondition.Any());
         assertThat(ETags.ifMatch(" \"3\" ")).isEqualTo(new VersionPrecondition.Exactly(3));
-        for (String bad : new String[] {"W/\"3\"", "\"3\", \"4\"", "3", "\"03\"", "\"-1\"", "\"99999999999999999999\"", ""}) {
+        for (String bad :
+                new String[] {
+                    "W/\"3\"",
+                    "\"3\", \"4\"",
+                    "3",
+                    "\"03\"",
+                    "\"-1\"",
+                    "\"99999999999999999999\"",
+                    ""
+                }) {
             assertThat(ETags.ifMatch(bad)).as(bad).isEqualTo(new VersionPrecondition.Unmatchable());
         }
     }

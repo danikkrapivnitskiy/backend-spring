@@ -43,11 +43,15 @@ public final class TestTokens {
     private static RSAKey keyFrom(Resource privateKeyPem) {
         try (InputStream in = privateKeyPem.getInputStream()) {
             RSAPrivateCrtKey priv = (RSAPrivateCrtKey) RsaKeyConverters.pkcs8().convert(in);
-            RSAPublicKey pub = (RSAPublicKey) KeyFactory.getInstance("RSA")
-                    .generatePublic(new RSAPublicKeySpec(priv.getModulus(), priv.getPublicExponent()));
+            RSAPublicKey pub =
+                    (RSAPublicKey)
+                            KeyFactory.getInstance("RSA")
+                                    .generatePublic(
+                                            new RSAPublicKeySpec(
+                                                    priv.getModulus(), priv.getPublicExponent()));
             return new RSAKey.Builder(pub).privateKey(priv).build();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
@@ -57,15 +61,21 @@ public final class TestTokens {
 
     public static JwtClaimsSet.Builder claims(String sub, Duration validFor) {
         Instant now = Instant.now();
-        JwtClaimsSet.Builder b = JwtClaimsSet.builder().issuedAt(now.minus(Duration.ofHours(2))).expiresAt(now.plus(validFor));
-        return sub == null ? b : b.subject(sub);
+        JwtClaimsSet.Builder builder =
+                JwtClaimsSet.builder()
+                        .issuedAt(now.minus(Duration.ofHours(2)))
+                        .expiresAt(now.plus(validFor));
+        return sub == null ? builder : builder.subject(sub);
     }
 
     public static String signedWithTestKey(JwtClaimsSet claims) {
         return sign(TEST_ENCODER, claims);
     }
 
-    /** Signed with the demo key under dev/, as scripts/mint-token.sh does; read from the working directory. */
+    /**
+     * Signed with the demo key under dev/, as scripts/mint-token.sh does; read from the working
+     * directory.
+     */
     public static String signedWithDevKey(JwtClaimsSet claims) {
         return sign(encoderFor(keyFrom(new FileSystemResource("dev/dev-private.pem"))), claims);
     }
@@ -78,32 +88,35 @@ public final class TestTokens {
     public static String signedWithOtherKey(JwtClaimsSet claims) {
         try {
             return sign(encoderFor(new RSAKeyGenerator(2048).generate()), claims);
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
     public static String hs256(String sub) {
         try {
-            SignedJWT jwt = new SignedJWT(
-                    new JWSHeader(JWSAlgorithm.HS256),
-                    new JWTClaimsSet.Builder()
-                            .subject(sub)
-                            .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
-                            .build());
-            // Algorithm confusion: the attacker uses the public key's encoded bytes as the HMAC secret
+            SignedJWT jwt =
+                    new SignedJWT(
+                            new JWSHeader(JWSAlgorithm.HS256),
+                            new JWTClaimsSet.Builder()
+                                    .subject(sub)
+                                    .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
+                                    .build());
+            // Algorithm confusion: the attacker uses the public key's encoded bytes as the HMAC
+            // secret
             jwt.sign(new MACSigner(testKey().toRSAPublicKey().getEncoded()));
             return jwt.serialize();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
     public static String algNone(String sub) {
-        return new PlainJWT(new JWTClaimsSet.Builder()
-                        .subject(sub)
-                        .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
-                        .build())
+        return new PlainJWT(
+                        new JWTClaimsSet.Builder()
+                                .subject(sub)
+                                .expirationTime(Date.from(Instant.now().plusSeconds(3600)))
+                                .build())
                 .serialize();
     }
 

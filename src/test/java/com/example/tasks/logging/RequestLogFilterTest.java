@@ -35,34 +35,51 @@ class RequestLogFilterTest {
 
     private List<ILoggingEvent> run(MockHttpServletRequest request, int status) throws Exception {
         MockHttpServletResponse response = new MockHttpServletResponse();
-        filter.doFilter(request, response, new MockFilterChain() {
-            @Override
-            public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res) {
-                ((jakarta.servlet.http.HttpServletResponse) res).setStatus(status);
-            }
-        });
+        filter.doFilter(
+                request,
+                response,
+                new MockFilterChain() {
+                    @Override
+                    public void doFilter(
+                            jakarta.servlet.ServletRequest req,
+                            jakarta.servlet.ServletResponse res) {
+                        ((jakarta.servlet.http.HttpServletResponse) res).setStatus(status);
+                    }
+                });
         return logs.events();
     }
 
     @Test
     void controlCharactersInPathAndSubAreReplaced() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/a\r\nINFO forged line\t/b");
-        RequestAttributeSecurityContextRepository repo = new RequestAttributeSecurityContextRepository();
-        repo.saveContext(new SecurityContextImpl(UsernamePasswordAuthenticationToken.authenticated("bo\nb", "n/a", List.of())),
-                request, new MockHttpServletResponse());
+        MockHttpServletRequest request =
+                new MockHttpServletRequest("GET", "/a\r\nINFO forged line\t/b");
+        RequestAttributeSecurityContextRepository repo =
+                new RequestAttributeSecurityContextRepository();
+        repo.saveContext(
+                new SecurityContextImpl(
+                        UsernamePasswordAuthenticationToken.authenticated(
+                                "bo\nb", "n/a", List.of())),
+                request,
+                new MockHttpServletResponse());
 
         String line = run(request, 200).getFirst().getFormattedMessage();
 
-        assertThat(line).doesNotContain("\r", "\n", "\t").contains("/a__INFO forged line_/b").endsWith("sub=bo_b");
+        assertThat(line)
+                .doesNotContain("\r", "\n", "\t")
+                .contains("/a__INFO forged line_/b")
+                .endsWith("sub=bo_b");
     }
 
     @Test
     void stillLogsWhenTheChainThrows() {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/boom");
         try {
-            filter.doFilter(request, new MockHttpServletResponse(), (req, res) -> {
-                throw new java.io.IOException("x");
-            });
+            filter.doFilter(
+                    request,
+                    new MockHttpServletResponse(),
+                    (req, res) -> {
+                        throw new java.io.IOException("x");
+                    });
         } catch (Exception expected) {
             // the line is written in finally
         }

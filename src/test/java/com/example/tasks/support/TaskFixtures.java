@@ -9,7 +9,10 @@ import java.util.UUID;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** Small factories for what several test classes would otherwise rebuild: auth headers, POST requests, views. */
+/**
+ * Small factories for what several test classes would otherwise rebuild: auth headers, POST
+ * requests, views.
+ */
 public final class TaskFixtures {
 
     private TaskFixtures() {}
@@ -20,17 +23,25 @@ public final class TaskFixtures {
     }
 
     /** Adds the bearer token of {@code sub} to a request. */
-    public static MockHttpServletRequestBuilder as(String sub, MockHttpServletRequestBuilder request) {
+    public static MockHttpServletRequestBuilder as(
+            String sub, MockHttpServletRequestBuilder request) {
         return request.header(HttpHeaders.AUTHORIZATION, bearer(sub));
     }
 
-    /** {@code POST /api/v1/tasks} with a fresh idempotency key, so independent tests never replay each other. */
+    /**
+     * {@code POST /api/v1/tasks} with a fresh idempotency key, so independent tests never replay
+     * each other.
+     */
     public static MockHttpServletRequestBuilder postTask() {
         return post("/api/v1/tasks").header("Idempotency-Key", UUID.randomUUID().toString());
     }
 
-    /** A task owned by {@code alice} with the given status and version; both timestamps are {@code at}. */
+    /**
+     * A task owned by {@code alice} with the given status and version; both timestamps are {@code
+     * at}.
+     */
     public static TaskDetailView detail(UUID id, TaskStatus status, long version, Instant at) {
-        return new TaskDetailView(id, "Title", "Desc", status, null, "alice", "alice", null, null, version, at, at);
+        return new TaskDetailView(
+                id, "Title", "Desc", status, null, "alice", "alice", null, null, version, at, at);
     }
 }

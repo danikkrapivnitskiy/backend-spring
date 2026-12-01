@@ -8,7 +8,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Confirms the "issuer is validated only when set" contract documented on AppProperties.Security. */
+/**
+ * Confirms the "issuer is validated only when set" contract documented on AppProperties.Security.
+ */
 class SecurityValidatorTest {
 
     private static Jwt jwt(String iss) {
@@ -28,8 +30,14 @@ class SecurityValidatorTest {
 
     @Test
     void configuredIssuerMustMatch() {
-        assertThat(SecurityConfig.validator("https://idp").validate(jwt("https://idp")).hasErrors()).isFalse();
-        assertThat(SecurityConfig.validator("https://idp").validate(jwt("https://evil")).hasErrors()).isTrue();
-        assertThat(SecurityConfig.validator("https://idp").validate(jwt(null)).hasErrors()).isTrue();
+        assertThat(SecurityConfig.validator("https://idp").validate(jwt("https://idp")).hasErrors())
+                .isFalse();
+        assertThat(
+                        SecurityConfig.validator("https://idp")
+                                .validate(jwt("https://evil"))
+                                .hasErrors())
+                .isTrue();
+        assertThat(SecurityConfig.validator("https://idp").validate(jwt(null)).hasErrors())
+                .isTrue();
     }
 }

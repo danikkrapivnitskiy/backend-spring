@@ -11,22 +11,29 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Minimal proof that the rules are not vacuous: the structural rules fail on the deliberately violating
- * classes in {@code archfixtures} and name the culprit. One-line rules (package-private entities and Spring
- * Data interfaces, framework-free status enum, ...) are visible in {@link ArchitectureRules} and not re-proved.
+ * Minimal proof that the rules are not vacuous: the structural rules fail on the deliberately
+ * violating classes in {@code archfixtures} and name the culprit. One-line rules (package-private
+ * entities and Spring Data interfaces, framework-free status enum, ...) are visible in {@link
+ * ArchitectureRules} and not re-proved.
  */
 class ArchitectureRulesBiteTest {
 
-    private static final JavaClasses FIXTURES = new ClassFileImporter().importPackages("archfixtures");
+    private static final JavaClasses FIXTURES =
+            new ClassFileImporter().importPackages("archfixtures");
 
     static Stream<Arguments> violations() {
         return Stream.of(
                 Arguments.of(ArchitectureRules.LAYERS, "LeakyController"),
                 Arguments.of(ArchitectureRules.LAYERS, "WebAwareService"),
                 Arguments.of(ArchitectureRules.NO_WEB_TYPES_BELOW_API, "WebAwareService"),
-                Arguments.of(ArchitectureRules.REPOSITORY_DOES_NOT_DEPEND_ON_ERRORS, "ThrowingRepository"),
-                Arguments.of(ArchitectureRules.SPRING_DATA_PAGING_STAYS_IN_REPOSITORY, "PageAwareService"),
-                Arguments.of(ArchitectureRules.IDEMPOTENCY_IS_TASK_AGNOSTIC, "TaskAwareIdempotency"));
+                Arguments.of(
+                        ArchitectureRules.REPOSITORY_DOES_NOT_DEPEND_ON_ERRORS,
+                        "ThrowingRepository"),
+                Arguments.of(
+                        ArchitectureRules.SPRING_DATA_PAGING_STAYS_IN_REPOSITORY,
+                        "PageAwareService"),
+                Arguments.of(
+                        ArchitectureRules.IDEMPOTENCY_IS_TASK_AGNOSTIC, "TaskAwareIdempotency"));
     }
 
     @ParameterizedTest(name = "rule fails on {1}")

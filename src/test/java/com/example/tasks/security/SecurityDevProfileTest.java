@@ -19,12 +19,13 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles(profiles = "dev", inheritProfiles = false)
 class SecurityDevProfileTest extends AbstractIntegrationTest {
 
-    @Autowired
-    MockMvc mvc;
+    @Autowired MockMvc mvc;
 
     @Test
     void tokenSignedWithTheDemoKeyIsAccepted() throws Exception {
-        String token = TestTokens.signedWithDevKey(TestTokens.claims("alice", Duration.ofHours(1)).build());
+        String token =
+                TestTokens.signedWithDevKey(
+                        TestTokens.claims("alice", Duration.ofHours(1)).build());
         mvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk());
         mvc.perform(get("/api/v1/categories")).andExpect(status().isUnauthorized());
@@ -32,7 +33,9 @@ class SecurityDevProfileTest extends AbstractIntegrationTest {
 
     @Test
     void tokenSignedWithTheTestKeyIsRejected() throws Exception {
-        mvc.perform(get("/api/v1/categories").header(HttpHeaders.AUTHORIZATION, TaskFixtures.bearer("alice")))
+        mvc.perform(
+                        get("/api/v1/categories")
+                                .header(HttpHeaders.AUTHORIZATION, TaskFixtures.bearer("alice")))
                 .andExpect(status().isUnauthorized());
     }
 

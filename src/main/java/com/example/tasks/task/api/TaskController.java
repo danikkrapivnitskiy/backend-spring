@@ -22,8 +22,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -42,12 +42,15 @@ import org.springframework.web.bind.annotation.RestController;
 /** HTTP mapping only: owner comes from the JWT, rules live in the service, errors in the advice. */
 @RestController
 @RequestMapping("/api/v1/tasks")
-@Tag(name = "Tasks", description = "The authenticated user's own tasks; other users' tasks answer 404")
+@Tag(
+        name = "Tasks",
+        description = "The authenticated user's own tasks; other users' tasks answer 404")
 public class TaskController {
 
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     private static final Pattern CANONICAL_UUID =
-            Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+            Pattern.compile(
+                    "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
     static final String IDEMPOTENT_REPLAYED = "Idempotent-Replayed";
 
     private final TaskService service;
@@ -59,33 +62,56 @@ public class TaskController {
     }
 
     @PostMapping
-    @Operation(summary = "Create a task",
-            description = "Status starts as TODO. Repeating the same key and body replays the stored response "
-                    + "with `Idempotent-Replayed: true`; the same key with another body is 422.")
-    @ApiResponse(responseCode = "201", description = "Created",
-            headers = {@Header(name = "Location", description = "/api/v1/tasks/{id}"),
-                    @Header(name = "ETag", description = "Strong version tag, e.g. \"0\"")},
+    @Operation(
+            summary = "Create a task",
+            description =
+                    "Status starts as TODO. Repeating the same key and body replays the stored response "
+                            + "with `Idempotent-Replayed: true`; the same key with another body is 422.")
+    @ApiResponse(
+            responseCode = "201",
+            description = "Created",
+            headers = {
+                @Header(name = "Location", description = "/api/v1/tasks/{id}"),
+                @Header(name = "ETag", description = "Strong version tag, e.g. \"0\"")
+            },
             content = @Content(schema = @Schema(implementation = TaskResponse.class)))
     ResponseEntity<String> create(
             OwnerContext owner,
-            @Parameter(name = IDEMPOTENCY_KEY, required = true, description = "Client-generated UUID, unique per logical create",
-                    schema = @Schema(type = "string", format = "uuid"))
-            @RequestHeader(value = IDEMPOTENCY_KEY, required = false) List<String> idempotencyKeyValues,
+            @Parameter(
+                            name = IDEMPOTENCY_KEY,
+                            required = true,
+                            description = "Client-generated UUID, unique per logical create",
+                            schema = @Schema(type = "string", format = "uuid"))
+                    @RequestHeader(value = IDEMPOTENCY_KEY, required = false)
+                    List<String> idempotencyKeyValues,
             @Valid @RequestBody CreateTaskRequest request) {
         UUID idempotencyKey = parseIdempotencyKey(idempotencyKeyValues);
-        IdempotentResponse response = idempotency.execute(owner.ownerId(), idempotencyKey, request, () -> {
-            TaskDetailView created = service.create(
-                    owner,
-                    new CreateTaskCommand(
-                            request.title(), request.description(), request.dueDate(), request.categoryId()));
-            return new IdempotentResult(
-                    HttpStatus.CREATED.value(),
-                    Map.of(HttpHeaders.LOCATION, "/api/v1/tasks/" + created.id(),
-                            HttpHeaders.ETAG, ETags.format(created.version())),
-                    TaskResponse.from(created),
-                    created.id());
-        });
-        // The body is already JSON text (stored verbatim for replays), so it is returned as a string
+        IdempotentResponse response =
+                idempotency.execute(
+                        owner.ownerId(),
+                        idempotencyKey,
+                        request,
+                        () -> {
+                            TaskDetailView created =
+                                    service.create(
+                                            owner,
+                                            new CreateTaskCommand(
+                                                    request.title(),
+                                                    request.description(),
+                                                    request.dueDate(),
+                                                    request.categoryId()));
+                            return new IdempotentResult(
+                                    HttpStatus.CREATED.value(),
+                                    Map.of(
+                                            HttpHeaders.LOCATION,
+                                            "/api/v1/tasks/" + created.id(),
+                                            HttpHeaders.ETAG,
+                                            ETags.format(created.version())),
+                                    TaskResponse.from(created),
+                                    created.id());
+                        });
+        // The body is already JSON text (stored verbatim for replays), so it is returned as a
+        // string
         ResponseEntity.BodyBuilder out =
                 ResponseEntity.status(response.status()).contentType(MediaType.APPLICATION_JSON);
         response.headers().forEach(out::header);
@@ -95,7 +121,8 @@ public class TaskController {
         return out.body(response.body());
     }
 
-    // Strict: exactly one value in the canonical 8-4-4-4-12 hex form (UUID.fromString alone accepts "1-1-1-1-1")
+    // Strict: exactly one value in the canonical 8-4-4-4-12 hex form (UUID.fromString alone accepts
+    // "1-1-1-1-1")
     private static UUID parseIdempotencyKey(List<String> values) {
         if (values == null || values.isEmpty()) {
             throw new MissingIdempotencyKeyException();
@@ -111,9 +138,11 @@ public class TaskController {
     }
 
     @GetMapping
-    @Operation(summary = "List own tasks",
-            description = "`sort` is `createdAt` or `dueDate` plus `,asc` or `,desc` (default `createdAt,desc`); "
-                    + "`id` is always the tie-breaker. `page` is 0-based, `size` 1..100 (default 20).")
+    @Operation(
+            summary = "List own tasks",
+            description =
+                    "`sort` is `createdAt` or `dueDate` plus `,asc` or `,desc` (default `createdAt,desc`); "
+                            + "`id` is always the tie-breaker. `page` is 0-based, `size` 1..100 (default 20).")
     PageResponse<TaskSummary> list(
             OwnerContext owner,
             @RequestParam(required = false) TaskStatus status,
@@ -125,17 +154,27 @@ public class TaskController {
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Get one task",
-            description = "Send the last ETag as `If-None-Match` to get `304` without a body when nothing changed.")
-    @ApiResponse(responseCode = "200", description = "OK",
+    @Operation(
+            summary = "Get one task",
+            description =
+                    "Send the last ETag as `If-None-Match` to get `304` without a body when nothing changed.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "OK",
             headers = @Header(name = "ETag", description = "Strong version tag, e.g. \"3\""))
-    @ApiResponse(responseCode = "304", description = "Not modified (If-None-Match matched), no body", content = @Content)
+    @ApiResponse(
+            responseCode = "304",
+            description = "Not modified (If-None-Match matched), no body",
+            content = @Content)
     TaskResponse get(
             OwnerContext owner,
             @PathVariable UUID id,
-            @Parameter(description = "Single strong ETag (`\"3\"`) or `*`; weak tags and lists never match",
-                    example = "\"3\"")
-            @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false) String ifNoneMatch,
+            @Parameter(
+                            description =
+                                    "Single strong ETag (`\"3\"`) or `*`; weak tags and lists never match",
+                            example = "\"3\"")
+                    @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+                    String ifNoneMatch,
             HttpServletResponse response) {
         TaskDetailView task = service.get(owner, id);
         // Headers go on the servlet response and the body is returned bare, not as ResponseEntity:
@@ -151,19 +190,29 @@ public class TaskController {
     }
 
     @PatchMapping("/{id}/status")
-    @Operation(summary = "Change task status",
-            description = "Allowed: TODO to IN_PROGRESS, IN_PROGRESS to DONE, TODO or IN_PROGRESS to CANCELLED. "
-                    + "A stale `If-Match` is 412; a lost race without it is 409 CONCURRENT_MODIFICATION.")
-    @ApiResponse(responseCode = "200", description = "Updated",
+    @Operation(
+            summary = "Change task status",
+            description =
+                    "Allowed: TODO to IN_PROGRESS, IN_PROGRESS to DONE, TODO or IN_PROGRESS to CANCELLED. "
+                            + "A stale `If-Match` is 412; a lost race without it is 409 CONCURRENT_MODIFICATION.")
+    @ApiResponse(
+            responseCode = "200",
+            description = "Updated",
             headers = @Header(name = "ETag", description = "New version tag"))
     ResponseEntity<TaskResponse> updateStatus(
             OwnerContext owner,
             @PathVariable UUID id,
-            @Parameter(description = "Optional optimistic-lock guard: the ETag you last read", example = "\"3\"")
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Parameter(
+                            description = "Optional optimistic-lock guard: the ETag you last read",
+                            example = "\"3\"")
+                    @RequestHeader(value = HttpHeaders.IF_MATCH, required = false)
+                    String ifMatch,
             @Valid @RequestBody UpdateStatusRequest request) {
-        TaskDetailView updated = service.updateStatus(owner, id, request.status(), ETags.ifMatch(ifMatch));
-        return ResponseEntity.ok().eTag(ETags.format(updated.version())).body(TaskResponse.from(updated));
+        TaskDetailView updated =
+                service.updateStatus(owner, id, request.status(), ETags.ifMatch(ifMatch));
+        return ResponseEntity.ok()
+                .eTag(ETags.format(updated.version()))
+                .body(TaskResponse.from(updated));
     }
 
     @DeleteMapping("/{id}")

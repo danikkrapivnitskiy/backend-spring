@@ -22,7 +22,10 @@ class SecurityProblemHandlerTest {
             assertThat(response.getStatus()).isEqualTo(403);
             assertThat(response.getContentType()).startsWith("application/problem+json");
             assertThat(response.getContentAsString())
-                    .contains("\"code\":\"FORBIDDEN\"", "\"correlationId\":\"corr-12345678\"", "\"status\":403");
+                    .contains(
+                            "\"code\":\"FORBIDDEN\"",
+                            "\"correlationId\":\"corr-12345678\"",
+                            "\"status\":403");
         } finally {
             MDC.remove("correlationId");
         }

@@ -32,11 +32,15 @@ public final class LogCapture implements AutoCloseable {
     }
 
     public List<ILoggingEvent> events(Class<?> source) {
-        return events().stream().filter(e -> e.getLoggerName().equals(source.getName())).toList();
+        return events().stream()
+                .filter(event -> event.getLoggerName().equals(source.getName()))
+                .toList();
     }
 
     public List<ILoggingEvent> events(Level atLeast) {
-        return events().stream().filter(e -> e.getLevel().isGreaterOrEqual(atLeast)).toList();
+        return events().stream()
+                .filter(event -> event.getLevel().isGreaterOrEqual(atLeast))
+                .toList();
     }
 
     @Override

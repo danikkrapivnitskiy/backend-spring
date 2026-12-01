@@ -26,40 +26,40 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Deterministic lost race through the real service and Postgres: the service's own If-Match
- * check has already passed when a concurrent transaction commits a version bump, right before the write.
+ * Deterministic lost race through the real service and Postgres: the service's own If-Match check
+ * has already passed when a concurrent transaction commits a version bump, right before the write.
  */
 class TaskServiceLostRaceIntegrationTest extends AbstractIntegrationTest {
 
-    @Autowired
-    TaskService service;
+    @Autowired TaskService service;
 
-    @MockitoSpyBean
-    TaskRepository tasks;
+    @MockitoSpyBean TaskRepository tasks;
 
-    @Autowired
-    UserRepository users;
+    @Autowired UserRepository users;
 
-    @Autowired
-    JdbcTemplate jdbc;
+    @Autowired JdbcTemplate jdbc;
 
-    @Autowired
-    PlatformTransactionManager txManager;
+    @Autowired PlatformTransactionManager txManager;
 
     private TaskDetailView newTask(OwnerContext owner) {
         users.upsert(owner.ownerId(), owner.displayName());
         return tasks.create(new NewTask(owner.ownerId(), "t", null, TaskStatus.TODO, null, null));
     }
 
-    /** Makes the next write lose: another transaction commits a version bump just before it runs. */
+    /**
+     * Makes the next write lose: another transaction commits a version bump just before it runs.
+     */
     private void bumpVersionBeforeNextWrite(UUID id) {
         TransactionTemplate other = new TransactionTemplate(txManager);
         other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-        doAnswer(invocation -> {
-                    other.executeWithoutResult(tx ->
-                            jdbc.update("UPDATE task SET version = version + 1 WHERE id = ?", id));
-                    return invocation.callRealMethod();
-                })
+        doAnswer(
+                        invocation -> {
+                            other.executeWithoutResult(tx ->
+                                    jdbc.update(
+                                            "UPDATE task SET version = version + 1 WHERE id = ?",
+                                            id));
+                            return invocation.callRealMethod();
+                        })
                 .when(tasks)
                 .updateStatus(any(), any(), any(), anyLong());
     }
@@ -70,8 +70,12 @@ class TaskServiceLostRaceIntegrationTest extends AbstractIntegrationTest {
         TaskDetailView created = newTask(owner);
         bumpVersionBeforeNextWrite(created.id());
 
-        assertThatThrownBy(() -> service.updateStatus(
-                        owner, created.id(), TaskStatus.IN_PROGRESS, new VersionPrecondition.Exactly(created.version())))
+        assertThatThrownBy(() ->
+                        service.updateStatus(
+                                owner,
+                                created.id(),
+                                TaskStatus.IN_PROGRESS,
+                                new VersionPrecondition.Exactly(created.version())))
                 .isInstanceOf(PreconditionFailedException.class);
 
         assertUnchangedExceptForTheWinnersBump(owner, created);
@@ -83,14 +87,19 @@ class TaskServiceLostRaceIntegrationTest extends AbstractIntegrationTest {
         TaskDetailView created = newTask(owner);
         bumpVersionBeforeNextWrite(created.id());
 
-        assertThatThrownBy(() -> service.updateStatus(
-                        owner, created.id(), TaskStatus.IN_PROGRESS, new VersionPrecondition.Any()))
+        assertThatThrownBy(() ->
+                        service.updateStatus(
+                                owner,
+                                created.id(),
+                                TaskStatus.IN_PROGRESS,
+                                new VersionPrecondition.Any()))
                 .isInstanceOf(OptimisticLockingFailureException.class);
 
         assertUnchangedExceptForTheWinnersBump(owner, created);
     }
 
-    private void assertUnchangedExceptForTheWinnersBump(OwnerContext owner, TaskDetailView created) {
+    private void assertUnchangedExceptForTheWinnersBump(
+            OwnerContext owner, TaskDetailView created) {
         TaskDetailView after = tasks.findDetail(created.id(), owner.ownerId()).orElseThrow();
         assertThat(after.status()).isEqualTo(TaskStatus.TODO);
         assertThat(after.version()).isEqualTo(created.version() + 1);

@@ -21,11 +21,11 @@ import tools.jackson.databind.json.JsonMapper;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CorrelationIdErrorDispatchTest extends AbstractIntegrationTest {
 
-    @LocalServerPort
-    int port;
+    @LocalServerPort int port;
 
     private HttpResponse<String> get(String path, String bearer) throws Exception {
-        HttpRequest.Builder req = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
+        HttpRequest.Builder req =
+                HttpRequest.newBuilder(URI.create("http://localhost:" + port + path));
         if (bearer != null) {
             req.header("Authorization", "Bearer " + bearer);
         }
@@ -42,7 +42,8 @@ class CorrelationIdErrorDispatchTest extends AbstractIntegrationTest {
         assertThat(body.get("code").asString()).isEqualTo("UNAUTHORIZED");
         assertThat(body.get("correlationId").isNull()).isFalse();
         // One id for the whole request: the ERROR dispatch must not generate a second one
-        assertThat(response.headers().firstValue("X-Correlation-Id")).contains(body.get("correlationId").asString());
+        assertThat(response.headers().firstValue("X-Correlation-Id"))
+                .contains(body.get("correlationId").asString());
     }
 
     @Test
