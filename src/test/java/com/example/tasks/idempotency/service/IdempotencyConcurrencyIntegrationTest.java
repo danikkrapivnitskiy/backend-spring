@@ -9,12 +9,14 @@ import com.example.tasks.task.api.CreateTaskRequest;
 import io.qameta.allure.Epic;
 import io.qameta.allure.Feature;
 import io.qameta.allure.Story;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -147,12 +149,11 @@ class IdempotencyConcurrencyIntegrationTest extends AbstractIntegrationTest {
 
     /** Proves the second request is really waiting on the holder, not just slow or not started. */
     private void awaitBlocked(CompletableFuture<MvcResult> second) throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1);
-        while (!claimIsBlockedInDatabase()) {
+        // Upper bound only: a cold first request on a slow CI runner can take seconds to reach the database.
+        Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(25)).untilAsserted(() -> {
             assertThat(second).as("second request returned before blocking").isNotDone();
-            assertThat(System.nanoTime()).as("second request never blocked on the claim").isLessThan(deadline);
-            Thread.sleep(25);
-        }
+            assertThat(claimIsBlockedInDatabase()).as("second request blocked on the claim").isTrue();
+        });
         assertThat(second).isNotDone();
     }
 
